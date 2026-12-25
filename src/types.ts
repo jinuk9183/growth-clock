@@ -57,6 +57,32 @@ export interface GenRankItem {
   mentionShare: number;
   prevRank: number | null;
   genrankUrl: string;
+  isLiveMatched?: boolean;
+}
+
+export interface LiveGenRankItem {
+  id?: string | number;
+  slug: string;
+  name: string;
+  rank: number;
+  score: number;
+  previous_rank: number | null;
+}
+
+export interface LiveCategoryRankings {
+  slug: string;
+  rankings: LiveGenRankItem[];
+  weekStart: string | null;
+  methodologyVersion: string | null;
+}
+
+export interface SnapshotMeta {
+  mode: 'live' | 'snapshot';
+  fallbackReason: string | null;
+  fetchedAt: string;
+  weekStart: string | null;
+  methodologyVersion: string | null;
+  liveRankingsCount: number;
 }
 
 export interface GenRankMatrixRow {
@@ -107,6 +133,7 @@ export interface GenRankSnapshot {
   mode: string;
   engines: string[];
   categories: GenRankCategory[];
+  liveRankings?: Record<string, LiveCategoryRankings>;
 }
 
 export interface ChildProfile {

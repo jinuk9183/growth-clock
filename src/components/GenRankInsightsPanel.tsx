@@ -6,6 +6,7 @@ interface GenRankInsightsPanelProps {
   category: GenRankCategory;
   engines: string[];
   measurementWeek: string;
+  hasSnapshotFallbackDetails?: boolean;
   labelOverrides?: Record<string, string>;
 }
 
@@ -13,6 +14,7 @@ export function GenRankInsightsPanel({
   category,
   engines,
   measurementWeek,
+  hasSnapshotFallbackDetails = false,
   labelOverrides,
 }: GenRankInsightsPanelProps) {
   const [tab, setTab] = useState<'matrix' | 'citations' | 'history'>('matrix');
@@ -24,9 +26,16 @@ export function GenRankInsightsPanel({
     >
       <summary className="list-none [&::-webkit-details-marker]:hidden px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#FBF8F3] transition-colors select-none">
         <div className="min-w-0">
-          <h2 className="text-sm sm:text-base font-semibold text-[#1F2421] tracking-tight truncate">
-            {category.label} AI 추천 근거 데이터
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm sm:text-base font-semibold text-[#1F2421] tracking-tight truncate">
+              {category.label} AI 추천 근거 데이터
+            </h2>
+            {hasSnapshotFallbackDetails && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#F4EFE6] border border-[#D2C9B8] text-[10px] font-semibold text-[#545B56] whitespace-nowrap shrink-0">
+                참고용 스냅샷 포함
+              </span>
+            )}
+          </div>
           <p className="text-[11px] sm:text-xs text-[#545B56] mt-0.5 tabular-nums truncate">
             출처: GenRank.com · 측정 주 {measurementWeek} · 질문 {category.totalPrompts}개 · 한도 언급률{' '}
             {category.citations.mentionsLimitRatio.toFixed(1)}%
@@ -47,6 +56,9 @@ export function GenRankInsightsPanel({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#EFEAE0]">
           <p className="text-xs text-[#545B56] tabular-nums">
             AI 6곳 편차(매트릭스) · 인용 출처 · 주차별 한도 언급률 추이
+            {hasSnapshotFallbackDetails
+              ? ' (상세 매트릭스·인용 출처는 참고용 스냅샷 포함)'
+              : ''}
           </p>
 
           <div className="flex items-center gap-1 p-1 bg-[#F4EFE6] rounded-lg self-start overflow-x-auto no-scrollbar max-w-full">

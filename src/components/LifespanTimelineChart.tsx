@@ -157,7 +157,12 @@ export function LifespanTimelineChart({
         return {
           slug: res.item.slug,
           label: res.spec.name,
-          rankTag: res.item.rank !== null ? `AI #${res.item.rank}` : '공식 스펙',
+          rankTag:
+            res.item.rank !== null
+              ? res.item.aiScore > 0
+                ? `AI #${res.item.rank} · ${res.item.aiScore.toFixed(1)}점`
+                : `AI #${res.item.rank}`
+              : '공식 스펙',
           isRecommended: false,
           isSelected: res.item.slug === selectedSlug,
           remainingMonths: res.remainingMonths,

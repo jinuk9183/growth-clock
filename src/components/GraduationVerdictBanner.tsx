@@ -65,7 +65,7 @@ export function GraduationVerdictBanner({
         </p>
 
         {productOptions.length > 0 && (
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">
             <label htmlFor="quick-product-select" className="text-xs text-[#545B56] whitespace-nowrap shrink-0">
               {isClothingSize ? '표준 호수' : '제품 선택'}
             </label>
@@ -73,7 +73,7 @@ export function GraduationVerdictBanner({
               id="quick-product-select"
               value={result.item.slug}
               onChange={(e) => onSelectProduct(e.target.value)}
-              className="min-h-[36px] max-w-full sm:max-w-[280px] px-2.5 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-xs sm:text-sm font-medium text-[#1F2421] truncate cursor-pointer"
+              className="min-h-[36px] min-w-0 flex-1 sm:flex-none max-w-full sm:max-w-[280px] px-2.5 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-xs sm:text-sm font-medium text-[#1F2421] truncate cursor-pointer"
             >
               {productOptions.map((opt) => (
                 <option key={opt.item.slug} value={opt.item.slug}>
@@ -124,12 +124,15 @@ export function GraduationVerdictBanner({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332] hover:underline"
               >
-                <span>AI #{result.item.rank}</span>
+                <span>
+                  AI #{result.item.rank}
+                  {result.item.aiScore > 0 ? ` (${result.item.aiScore.toFixed(1)}점)` : ''}
+                </span>
                 <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
               </a>
             ) : (
               <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#6E746F]">
-                AI 미집계 · 공식 스펙 비교
+                AI 미집계 · 공식 스펙
               </span>
             )}
           </>

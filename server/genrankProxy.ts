@@ -189,40 +189,186 @@ export function normalizeLiveCategoriesPayload(raw: unknown): NormalizedCategory
   return mapped;
 }
 
+export interface LiveGenRankItem {
+  id?: string | number;
+  slug: string;
+  name: string;
+  rank: number;
+  score: number;
+  previous_rank: number | null;
+}
+
+export interface LiveCategoryRankings {
+  slug: string;
+  rankings: LiveGenRankItem[];
+  weekStart: string | null;
+  methodologyVersion: string | null;
+}
+
+function parseLiveRankingsResponse(slug: string, raw: unknown): LiveCategoryRankings | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const root = raw as Record<string, unknown>;
+  const dataObj =
+    root.data && typeof root.data === 'object' ? (root.data as Record<string, unknown>) : root;
+
+  const rawList = Array.isArray(dataObj.rankings)
+    ? dataObj.rankings
+    : Array.isArray(dataObj.items)
+      ? dataObj.items
+      : null;
+
+  if (!rawList) return null;
+
+  const parsed: LiveGenRankItem[] = [];
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    const rankNum = typeof rec.rank === 'number' ? rec.rank : Number(rec.rank);
+    const scoreNum = typeof rec.score === 'number' ? rec.score : Number(rec.score);
+    const nameStr = typeof rec.name === 'string' ? rec.name.trim() : '';
+    const slugStr =
+      typeof rec.slug === 'string' && rec.slug.trim()
+        ? rec.slug.trim()
+        : typeof rec.id === 'string'
+          ? rec.id.trim()
+          : '';
+
+    if (!nameStr || !Number.isFinite(rankNum) || rankNum <= 0) continue;
+
+    const prevRaw = rec.previous_rank ?? rec.prev_rank ?? rec.prevRank;
+    const prevNum =
+      typeof prevRaw === 'number' && Number.isFinite(prevRaw)
+        ? prevRaw
+        : typeof prevRaw === 'string' && prevRaw.trim() !== '' && Number.isFinite(Number(prevRaw))
+          ? Number(prevRaw)
+          : null;
+
+    parsed.push({
+      id: typeof rec.id === 'string' || typeof rec.id === 'number' ? rec.id : undefined,
+      slug: slugStr || nameStr.toLowerCase().replace(/\s+/g, '-'),
+      name: nameStr,
+      rank: rankNum,
+      score: Number.isFinite(scoreNum) ? scoreNum : 0,
+      previous_rank: prevNum,
+    });
+  }
+
+  if (parsed.length === 0) return null;
+
+  parsed.sort((a, b) => a.rank - b.rank);
+
+  const weekStart =
+    typeof dataObj.week_start === 'string' && dataObj.week_start.trim()
+      ? dataObj.week_start.trim()
+      : typeof root.week_start === 'string' && root.week_start.trim()
+        ? root.week_start.trim()
+        : null;
+
+  const methodologyVersion =
+    typeof dataObj.methodology_version === 'string' && dataObj.methodology_version.trim()
+      ? dataObj.methodology_version.trim()
+      : typeof root.methodology_version === 'string' && root.methodology_version.trim()
+        ? root.methodology_version.trim()
+        : null;
+
+  return {
+    slug,
+    rankings: parsed,
+    weekStart,
+    methodologyVersion,
+  };
+}
+
+const TARGET_RANKING_SLUGS = [
+  'products-baby-strollers',
+  'products-baby',
+  'products-baby-clothing',
+] as const;
+
 export async function getMergedGenRankPayload(): Promise<{
   snapshot: Record<string, unknown>;
   meta: {
     mode: 'live' | 'snapshot';
     fallbackReason: string | null;
     fetchedAt: string;
+    weekStart: string | null;
+    methodologyVersion: string | null;
+    liveRankingsCount: number;
   };
 }> {
   const local = loadLocalSnapshot();
-  const liveAttempt = await fetchGenRankEndpoint('categories', { language: 'ko' });
+  const fetchedAt = new Date().toISOString();
 
-  if (!liveAttempt.ok) {
+  const settled = await Promise.allSettled(
+    TARGET_RANKING_SLUGS.map(async (slug) => {
+      const res = await fetchGenRankEndpoint(`categories/${slug}/rankings`, {
+        language: 'ko',
+        limit: '50',
+      });
+      if (!res.ok) {
+        return { slug, ok: false as const, reason: res.reason };
+      }
+      const parsed = parseLiveRankingsResponse(slug, res.data);
+      if (!parsed) {
+        return { slug, ok: false as const, reason: 'empty_rankings' };
+      }
+      return { slug, ok: true as const, parsed };
+    })
+  );
+
+  const liveRankings: Record<string, LiveCategoryRankings> = {};
+  let weekStart: string | null = null;
+  let methodologyVersion: string | null = null;
+  let firstFailureReason: string | null = null;
+
+  for (const outcome of settled) {
+    if (outcome.status === 'fulfilled') {
+      const val = outcome.value;
+      if (val.ok) {
+        liveRankings[val.slug] = val.parsed;
+        if (!weekStart && val.parsed.weekStart) weekStart = val.parsed.weekStart;
+        if (!methodologyVersion && val.parsed.methodologyVersion) {
+          methodologyVersion = val.parsed.methodologyVersion;
+        }
+      } else if (!firstFailureReason) {
+        firstFailureReason = val.reason;
+      }
+    } else if (!firstFailureReason) {
+      firstFailureReason = 'network_or_timeout';
+    }
+  }
+
+  const liveRankingsCount = Object.keys(liveRankings).length;
+
+  if (liveRankingsCount === 0) {
     return {
       snapshot: local,
       meta: {
         mode: 'snapshot',
-        fallbackReason: liveAttempt.reason,
-        fetchedAt: new Date().toISOString(),
+        fallbackReason: firstFailureReason ?? 'rankings_unavailable',
+        fetchedAt,
+        weekStart: null,
+        methodologyVersion: null,
+        liveRankingsCount: 0,
       },
     };
   }
 
-  const normalizedCategories = normalizeLiveCategoriesPayload(liveAttempt.data);
   const payload = {
     ...local,
     mode: 'live',
-    liveCategoriesPayload: normalizedCategories ?? liveAttempt.data,
+    liveRankings,
   };
+
   return {
     snapshot: payload,
     meta: {
       mode: 'live',
       fallbackReason: null,
-      fetchedAt: new Date().toISOString(),
+      fetchedAt,
+      weekStart,
+      methodologyVersion,
+      liveRankingsCount,
     },
   };
 }

@@ -29,6 +29,11 @@ import {
   saveCompareSlugs,
   saveGrowthLogs,
 } from './lib/storage';
+import {
+  findClothingBrandMeta,
+  liveToClothingGenRankItem,
+  matchSpecToLiveRanking,
+} from './lib/liveMatch';
 import type {
   ChildProfile,
   ClothingBrandsDataset,
@@ -37,6 +42,7 @@ import type {
   KdcaGrowthDataset,
   ProductGraduationResult,
   ProductLimitsDataset,
+  SnapshotMeta,
 } from './types';
 
 const DEFAULT_CHILD: ChildProfile = {
@@ -69,6 +75,7 @@ export default function App() {
   const initialRoute = useMemo(() => parseInitialRoute(), []);
 
   const [snapshot, setSnapshot] = useState<GenRankSnapshot>(snapshotFallback as GenRankSnapshot);
+  const [snapshotMeta, setSnapshotMeta] = useState<SnapshotMeta | null>(null);
   const [dataSourceMode, setDataSourceMode] = useState<'live' | 'snapshot'>('snapshot');
   const [loading, setLoading] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -108,7 +115,13 @@ export default function App() {
       const payload = await res.json();
       if (payload?.ok && payload?.data?.categories?.length) {
         setSnapshot(payload.data as GenRankSnapshot);
-        setDataSourceMode(payload.meta?.mode === 'live' ? 'live' : 'snapshot');
+        const meta = (payload.meta ?? null) as SnapshotMeta | null;
+        setSnapshotMeta(meta);
+        const hasLiveRankings =
+          meta?.mode === 'live' &&
+          (meta?.liveRankingsCount ?? 0) > 0 &&
+          Boolean(payload.data.liveRankings && Object.keys(payload.data.liveRankings).length > 0);
+        setDataSourceMode(hasLiveRankings ? 'live' : 'snapshot');
       }
     } catch (err) {
       if (simulateError) {
@@ -166,47 +179,90 @@ export default function App() {
     );
   }, [snapshot.categories, activeCategorySlug]);
 
-  // Evaluate all products across all categories (merge GenRank rankings + non-ranked product-limits entries)
+  // Evaluate all products across all categories
+  // When live rankings exist for a category, use ONLY live GenRank v2 ranks/scores (never mix stale seed ranks).
   const allEvaluatedMap = useMemo(() => {
     const map = new Map<string, ProductGraduationResult>();
     const allSpecs = Object.values(limitsData.products);
     for (const cat of snapshot.categories) {
-      const rankingBySlug = new Map(cat.rankings.map((item) => [item.slug, item]));
-      const mergedItems = cat.rankings
-        .map((item) => {
-          const spec = limitsData.products[item.slug];
-          if (!spec) return null;
-          return evaluateProductGraduation(item, spec, child, kdca);
-        })
-        .filter((r): r is ProductGraduationResult => r !== null);
+      const liveCat = snapshot.liveRankings?.[cat.slug];
+      const hasLive = Boolean(liveCat && liveCat.rankings.length > 0);
 
-      // Include catalog models in this category not present in GenRank snapshot rankings
-      for (const spec of allSpecs) {
-        if (spec.categoryKey !== cat.slug || rankingBySlug.has(spec.slug)) continue;
-        mergedItems.push(
-          evaluateProductGraduation(
-            {
-              rank: null,
-              slug: spec.slug,
-              name: spec.name,
-              brand: spec.brand,
-              aiScore: 0,
-              mentionShare: 0,
-              prevRank: null,
-              genrankUrl: cat.genrankUrl,
-            },
-            spec,
-            child,
-            kdca
-          )
-        );
+      let mergedItems: ProductGraduationResult[] = [];
+
+      if (hasLive && liveCat && cat.slug !== 'products-baby-clothing') {
+        mergedItems = allSpecs
+          .filter((spec) => spec.categoryKey === cat.slug)
+          .map((spec) => {
+            const matchedLive = matchSpecToLiveRanking(spec, liveCat.rankings);
+            return evaluateProductGraduation(
+              {
+                rank: matchedLive ? matchedLive.rank : null,
+                slug: spec.slug,
+                name: spec.name,
+                brand: spec.brand,
+                aiScore: matchedLive ? matchedLive.score : 0,
+                mentionShare: 0,
+                prevRank: matchedLive ? matchedLive.previous_rank : null,
+                genrankUrl: cat.genrankUrl,
+                isLiveMatched: Boolean(matchedLive),
+              },
+              spec,
+              child,
+              kdca
+            );
+          });
+      } else {
+        const rankingBySlug = new Map(cat.rankings.map((item) => [item.slug, item]));
+        mergedItems = cat.rankings
+          .map((item) => {
+            const spec = limitsData.products[item.slug];
+            if (!spec) return null;
+            return evaluateProductGraduation(item, spec, child, kdca);
+          })
+          .filter((r): r is ProductGraduationResult => r !== null);
+
+        // Include catalog models in this category not present in snapshot rankings
+        for (const spec of allSpecs) {
+          if (spec.categoryKey !== cat.slug || rankingBySlug.has(spec.slug)) continue;
+          mergedItems.push(
+            evaluateProductGraduation(
+              {
+                rank: null,
+                slug: spec.slug,
+                name: spec.name,
+                brand: spec.brand,
+                aiScore: 0,
+                mentionShare: 0,
+                prevRank: null,
+                genrankUrl: cat.genrankUrl,
+              },
+              spec,
+              child,
+              kdca
+            )
+          );
+        }
       }
 
       const ranked = rankProductsWithReversal(mergedItems);
       for (const r of ranked) map.set(r.item.slug, r);
     }
     return map;
-  }, [snapshot.categories, limitsData.products, child, kdca]);
+  }, [snapshot.categories, snapshot.liveRankings, limitsData.products, child, kdca]);
+
+  // Clothing brand candidates: use real live rankings when available
+  const liveClothingBrands = useMemo(() => {
+    const liveCat = snapshot.liveRankings?.['products-baby-clothing'];
+    if (!liveCat || liveCat.rankings.length === 0) return null;
+    const clothingCat = snapshot.categories.find((c) => c.slug === 'products-baby-clothing');
+    const baseUrl = clothingCat?.genrankUrl ?? 'https://www.genrank.com/ko-kr/c/products-baby-clothing';
+    return liveCat.rankings.slice(0, 12).map((live) => ({
+      item: liveToClothingGenRankItem(live, baseUrl),
+      meta: findClothingBrandMeta(live, clothingBrands),
+      live,
+    }));
+  }, [snapshot.liveRankings, snapshot.categories, clothingBrands]);
 
   const allCategoryProducts = useMemo(() => {
     if (!activeCategory) return [];
@@ -506,9 +562,17 @@ export default function App() {
             <section className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#545B56]">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
-                  <span>측정 주 {snapshot.measurementWeek}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{dataSourceMode === 'live' ? 'GenRank 실시간 연동' : '주간 스냅샷'}</span>
+                  {dataSourceMode === 'live' ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EBF3EE] border border-[#1B4332]/25 text-[#1B4332] font-semibold">
+                      GenRank v2 라이브 ({snapshotMeta?.weekStart ?? snapshot.measurementWeek} 기준)
+                    </span>
+                  ) : (
+                    <>
+                      <span>측정 주 {snapshot.measurementWeek}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>주간 스냅샷</span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <a
                     href={activeCategory?.genrankUrl ?? 'https://www.genrank.com/ko-kr/'}
@@ -589,6 +653,8 @@ export default function App() {
                     onDownloadIcs={handleDownloadIcs}
                     child={child}
                     clothingBrands={clothingBrands}
+                    liveBrands={liveClothingBrands}
+                    liveWeekStart={snapshot.liveRankings?.['products-baby-clothing']?.weekStart ?? snapshotMeta?.weekStart ?? null}
                     measurementWeek={snapshot.measurementWeek}
                     engines={snapshot.engines}
                   />
@@ -597,7 +663,12 @@ export default function App() {
                     <InsightBanner
                       category={activeCategory}
                       results={allCategoryProducts}
-                      measurementWeek={snapshot.measurementWeek}
+                      measurementWeek={
+                        snapshot.liveRankings?.[activeCategory.slug]?.weekStart ??
+                        snapshotMeta?.weekStart ??
+                        snapshot.measurementWeek
+                      }
+                      isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
                       onJumpToBetterValue={handleJumpToBetterValue}
                     />
 
@@ -656,6 +727,7 @@ export default function App() {
                   category={activeCategory}
                   engines={snapshot.engines}
                   measurementWeek={snapshot.measurementWeek}
+                  hasSnapshotFallbackDetails={dataSourceMode === 'live'}
                   labelOverrides={
                     activeCategory.slug === 'products-baby-clothing'
                       ? Object.fromEntries(

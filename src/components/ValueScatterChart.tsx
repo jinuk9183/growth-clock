@@ -321,8 +321,11 @@ export function ValueScatterChart({ results, selectedSlug, onSelect, embedded = 
         {selectedPoint ? (
           <p className="text-[#1F2421]">
             선택됨: <strong className="font-semibold">{selectedPoint.spec.name}</strong> ·{' '}
-            <span className="text-[#1B4332] font-semibold">AI #{selectedPoint.item.rank}</span> ·{' '}
-            하루 <strong className="font-semibold">{formatKrw(selectedPoint.dailyCostKrw ?? 0)}</strong> ·{' '}
+            <span className="text-[#1B4332] font-semibold">
+              AI #{selectedPoint.item.rank}
+              {selectedPoint.item.aiScore > 0 ? ` (${selectedPoint.item.aiScore.toFixed(1)}점)` : ''}
+            </span>{' '}
+            · 하루 <strong className="font-semibold">{formatKrw(selectedPoint.dailyCostKrw ?? 0)}</strong> ·{' '}
             남은 기간 {selectedPoint.remainingMonths?.toFixed(1)}개월
           </p>
         ) : (

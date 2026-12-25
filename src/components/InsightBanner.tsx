@@ -7,6 +7,7 @@ interface InsightBannerProps {
   category: GenRankCategory;
   results: ProductGraduationResult[];
   measurementWeek: string;
+  isLive?: boolean;
   onJumpToBetterValue: (slug: string) => void;
 }
 
@@ -14,6 +15,7 @@ export function InsightBanner({
   category,
   results,
   measurementWeek,
+  isLive = false,
   onJumpToBetterValue,
 }: InsightBannerProps) {
   const [expanded, setExpanded] = useState(false);
@@ -94,7 +96,11 @@ export function InsightBanner({
         <div className="px-3.5 pb-3.5 pt-2.5 sm:px-4 sm:pb-4 border-t border-[#DFD7C7] bg-[#FBF8F3]/60 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5 min-w-0 text-xs sm:text-sm text-[#1F2421] leading-relaxed">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#545B56] tabular-nums">
-              <span>측정 주 {measurementWeek}</span>
+              <span>
+                {isLive
+                  ? `GenRank v2 라이브 (${measurementWeek} 기준)`
+                  : `측정 주 ${measurementWeek}`}
+              </span>
               <span aria-hidden="true">·</span>
               <a
                 href={category.genrankUrl}

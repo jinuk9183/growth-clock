@@ -144,6 +144,11 @@ export function ProductRankList({
                     <div className="mt-1 text-[11px] text-[#545B56] whitespace-nowrap">
                       {result.item.rank !== null ? `AI #${result.item.rank}` : 'AI 미집계'}
                     </div>
+                    {result.item.rank !== null && result.item.aiScore > 0 && (
+                      <div className="text-[10px] text-[#1B4332] font-medium whitespace-nowrap">
+                        {result.item.aiScore.toFixed(1)}점
+                      </div>
+                    )}
                     {sortMode !== 'aiRank' && result.rankDelta !== null && result.rankDelta !== 0 && (
                       <div
                         className={`mt-0.5 inline-flex items-center text-[11px] font-medium whitespace-nowrap ${

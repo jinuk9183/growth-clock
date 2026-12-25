@@ -2,10 +2,19 @@ import { ArrowUpRight, CalendarPlus, Check } from 'lucide-react';
 import { formatShortDate } from '../lib/growth';
 import type {
   ChildProfile,
+  ClothingBrandMeta,
   ClothingBrandsDataset,
   GenRankCategory,
+  GenRankItem,
+  LiveGenRankItem,
   ProductGraduationResult,
 } from '../types';
+
+export interface LiveClothingBrandEntry {
+  item: GenRankItem;
+  meta: ClothingBrandMeta | null;
+  live: LiveGenRankItem;
+}
 
 interface ClothingSizeViewProps {
   category: GenRankCategory;
@@ -16,6 +25,8 @@ interface ClothingSizeViewProps {
   onDownloadIcs: (result: ProductGraduationResult) => void;
   child: ChildProfile;
   clothingBrands: ClothingBrandsDataset;
+  liveBrands?: LiveClothingBrandEntry[] | null;
+  liveWeekStart?: string | null;
   measurementWeek: string;
   engines: string[];
 }
@@ -36,6 +47,8 @@ export function ClothingSizeView({
   onDownloadIcs,
   child,
   clothingBrands,
+  liveBrands = null,
+  liveWeekStart = null,
   measurementWeek,
   engines,
 }: ClothingSizeViewProps) {
@@ -244,7 +257,9 @@ export function ClothingSizeView({
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between pb-3 border-b border-[#1F2421]">
           <div>
             <p className="text-xs text-[#545B56] tabular-nums mb-0.5">
-              측정 주 {measurementWeek} · 출처: GenRank.com (유아동 의류)
+              {liveBrands && liveBrands.length > 0
+                ? `GenRank v2 라이브 (${liveWeekStart ?? measurementWeek} 기준) · 출처: GenRank.com (유아동 의류)`
+                : `측정 주 ${measurementWeek} · 출처: GenRank.com (유아동 의류)`}
             </p>
             <h2 className="text-lg sm:text-xl font-semibold text-[#1F2421] tracking-tight break-keep">
               {selectedSize
@@ -265,18 +280,30 @@ export function ClothingSizeView({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {category.rankings.map((item) => {
-            const meta = clothingBrands.brands[item.slug];
-            const matrixRow = matrixBySlug.get(item.slug);
-            const brandName = meta?.brandName ?? item.brand;
-            const brandEn = meta?.brandEn ?? item.brand;
+          {(liveBrands && liveBrands.length > 0
+            ? liveBrands.map((entry) => ({
+                item: entry.item,
+                meta: entry.meta,
+                isLive: true,
+              }))
+            : category.rankings.map((item) => ({
+                item,
+                meta: clothingBrands.brands[item.slug] ?? null,
+                isLive: false,
+              }))
+          ).map(({ item, meta, isLive }) => {
+            const matrixRow = !isLive ? matrixBySlug.get(item.slug) : undefined;
+            const brandName = meta?.brandName ?? item.name;
+            const brandEn = meta?.brandEn ?? (item.name !== item.slug ? item.slug : '');
             const fitLabel = meta?.fitLabel ?? '실측 미등록';
             const fitNote =
               meta?.fitNote ?? '공식 통합 사이즈표 미확인 — 구매처 상세 실측표 확인이 필요합니다.';
+            const rankDelta =
+              item.prevRank !== null && item.rank !== null ? item.prevRank - item.rank : null;
 
             return (
               <article
-                key={item.slug}
+                key={`${isLive ? 'live' : 'snap'}-${item.slug}`}
                 className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
@@ -286,6 +313,11 @@ export function ClothingSizeView({
                         <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#1B4332] text-[#FFFFFF] text-[11px] font-semibold tabular-nums whitespace-nowrap">
                           AI #{item.rank}
                         </span>
+                        {item.aiScore > 0 && (
+                          <span className="text-xs font-semibold text-[#1B4332] tabular-nums">
+                            {item.aiScore.toFixed(1)}점
+                          </span>
+                        )}
                         <span className="text-xs text-[#6E746F]">
                           {meta?.categoryLabel ?? '유아동 의류'}
                         </span>
@@ -294,17 +326,44 @@ export function ClothingSizeView({
                         <h3 className="text-base font-bold text-[#1F2421] leading-snug">
                           {brandName}
                         </h3>
-                        <p className="text-xs font-normal text-[#6E746F] mt-0.5">
-                          {brandEn}
-                        </p>
+                        {brandEn && (
+                          <p className="text-xs font-normal text-[#6E746F] mt-0.5">
+                            {brandEn}
+                          </p>
+                        )}
                       </div>
                     </div>
 
                     <div className="text-right shrink-0 tabular-nums">
-                      <div className="text-[11px] text-[#6E746F]">AI 6곳 편차</div>
-                      <div className="text-sm font-bold text-[#1F2421]">
-                        {matrixRow ? `±${matrixRow.spread}위` : '편차 미집계'}
-                      </div>
+                      {isLive ? (
+                        <>
+                          <div className="text-[11px] text-[#6E746F]">지난주 대비</div>
+                          <div
+                            className={`text-sm font-bold ${
+                              rankDelta === null || rankDelta === 0
+                                ? 'text-[#545B56]'
+                                : rankDelta > 0
+                                  ? 'text-[#2D6A4F]'
+                                  : 'text-[#C85A32]'
+                            }`}
+                          >
+                            {rankDelta === null
+                              ? '신규/유지'
+                              : rankDelta === 0
+                                ? '변동 없음'
+                                : rankDelta > 0
+                                  ? `▲ ${rankDelta}위`
+                                  : `▼ ${Math.abs(rankDelta)}위`}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[11px] text-[#6E746F]">AI 6곳 편차</div>
+                          <div className="text-sm font-bold text-[#1F2421]">
+                            {matrixRow ? `±${matrixRow.spread}위` : '편차 미집계'}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
 
