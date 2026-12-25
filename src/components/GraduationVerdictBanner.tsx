@@ -1,0 +1,86 @@
+import { ArrowUpRight } from 'lucide-react';
+import { formatKrw, formatShortDate } from '../lib/growth';
+import type { ProductGraduationResult } from '../types';
+
+interface GraduationVerdictBannerProps {
+  result: ProductGraduationResult | null;
+}
+
+export function GraduationVerdictBanner({ result }: GraduationVerdictBannerProps) {
+  if (!result) return null;
+
+  const isRegistered = result.spec.specStatus === 'registered';
+  const isExpired = result.status === 'expired';
+  const isSoon = result.status === 'soon';
+
+  const dateText =
+    result.graduationDate && result.remainingMonths !== null && result.remainingMonths > 0
+      ? `${formatShortDate(result.graduationDate)}까지`
+      : null;
+
+  const headlineColor = isExpired
+    ? 'text-[#9B2C2C]'
+    : isSoon
+      ? 'text-[#C85A32]'
+      : isRegistered
+        ? 'text-[#1B4332]'
+        : 'text-[#545B56]';
+
+  const borderColor = isExpired
+    ? 'border-[#E4C2C2]'
+    : isSoon
+      ? 'border-[#E5B8A5]'
+      : 'border-[#1B4332]/30';
+
+  const bgColor = isExpired
+    ? 'bg-[#F8ECEC]'
+    : isSoon
+      ? 'bg-[#FAF0EC]'
+      : 'bg-[#EBF3EE]';
+
+  const verdictLine = !isRegistered
+    ? `${result.spec.name} · 공식 한도 미등록`
+    : isExpired
+      ? `${result.spec.name} · 이미 사용 한도 초과`
+      : `${result.spec.name} · ${dateText ?? '확인 중'} (딱 ${result.remainingMonths?.toFixed(1)}개월 남음)`;
+
+  return (
+    <section
+      id="graduation-verdict-anchor"
+      aria-label="선택 제품 한눈에 보기 졸업 결론"
+      className={`scroll-mt-16 rounded-xl border ${borderColor} ${bgColor} px-4 py-4 sm:px-6 sm:py-5`}
+    >
+      <p className="text-xs font-medium text-[#545B56] mb-1">
+        현재 선택 제품 졸업 결론
+      </p>
+
+      <h2
+        className={`text-lg sm:text-2xl font-bold tracking-tight leading-snug break-keep tabular-nums ${headlineColor}`}
+      >
+        {verdictLine}
+      </h2>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium tabular-nums">
+        <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
+          종료 사유: {result.limitingDetail}
+        </span>
+
+        <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
+          {result.dailyCostKrw !== null
+            ? `하루 ${formatKrw(result.dailyCostKrw)}`
+            : '하루 비용 산출 불가'}
+        </span>
+
+        <a
+          href={result.item.genrankUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332] hover:underline"
+        >
+          <span>AI #{result.item.rank}</span>
+          <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+        </a>
+      </div>
+    </section>
+  );
+}

@@ -4,6 +4,7 @@ import {
   estimatePercentile,
   findCrossingAgeMonths,
   formatKoreanAge,
+  formatShortDate,
 } from '../lib/growth';
 import type { ChildProfile, KdcaGrowthDataset, ProductGraduationResult } from '../types';
 
@@ -386,6 +387,38 @@ export function GrowthCurveChart({ kdca, child, selectedResult }: GrowthCurveCha
               </g>
             )}
 
+          {/* Earliest recommended age limit marker (when age arrives before height/weight limit) */}
+          {selectedResult &&
+            selectedResult.limitingFactor === 'age' &&
+            selectedResult.ageGradMonths !== null &&
+            selectedResult.ageGradMonths <= chartData.maxAge && (
+              <g>
+                <line
+                  x1={chartData.xScale(selectedResult.ageGradMonths)}
+                  x2={chartData.xScale(selectedResult.ageGradMonths)}
+                  y1={PAD.top + 8}
+                  y2={CHART_H - PAD.bottom}
+                  stroke="#1B4332"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 4"
+                />
+                <text
+                  x={Math.max(
+                    PAD.left + 44,
+                    Math.min(CHART_W - PAD.right - 8, chartData.xScale(selectedResult.ageGradMonths))
+                  )}
+                  y={PAD.top + 12}
+                  textAnchor={selectedResult.ageGradMonths > chartData.maxAge * 0.72 ? 'end' : 'middle'}
+                  fontSize="10"
+                  fontWeight="700"
+                  fill="#1B4332"
+                  className="tabular-nums"
+                >
+                  권장 {Math.round(selectedResult.ageGradMonths)}개월
+                </text>
+              </g>
+            )}
+
           {/* Unit label */}
           <text x={PAD.left} y={PAD.top - 9} fontSize="11" fill="#6E746F">
             단위: {unit}
@@ -411,15 +444,32 @@ export function GrowthCurveChart({ kdca, child, selectedResult }: GrowthCurveCha
             </span>
           )}
         </div>
-        {selectedResult && selectedResult.spec.specStatus === 'registered' && (
-          <p className="text-[#1F2421] font-medium tabular-nums">
-            {chartData.limitValue === null
-              ? `${metric === 'height' ? '신장' : '체중'} 상한 표기 없음 (${selectedResult.limitingDetail})`
-              : chartData.crossingMonth !== null
-                ? `${formatKoreanAge(chartData.crossingMonth)}경 ${chartData.limitValue}${unit} 도달 예상`
-                : `${chartData.maxAge}개월 이후 도달`}
-          </p>
-        )}
+        {selectedResult && selectedResult.spec.specStatus === 'registered' && (() => {
+          const earliestLabel =
+            selectedResult.graduationDate && selectedResult.remainingMonths !== null && selectedResult.remainingMonths > 0
+              ? `${formatShortDate(selectedResult.graduationDate)} (${selectedResult.limitingDetail.replace(' 먼저 도달', '').replace(' 기준 도달', '')})`
+              : selectedResult.remainingMonths !== null && selectedResult.remainingMonths <= 0
+                ? `이미 초과 (${selectedResult.limitingDetail.replace(' 먼저 도달', '').replace(' 기준 도달', '')})`
+                : selectedResult.limitingDetail;
+
+          const secondaryParts: string[] = [];
+          if (selectedResult.limitingFactor !== 'height' && selectedResult.spec.maxHeightCm && selectedResult.heightGradMonths !== null) {
+            secondaryParts.push(`신장 한도 ${selectedResult.spec.maxHeightCm}cm은 ${formatKoreanAge(selectedResult.heightGradMonths)}`);
+          }
+          if (selectedResult.limitingFactor !== 'weight' && selectedResult.spec.maxWeightKg && selectedResult.weightGradMonths !== null) {
+            secondaryParts.push(`체중 한도 ${selectedResult.spec.maxWeightKg}kg은 ${formatKoreanAge(selectedResult.weightGradMonths)}`);
+          }
+          if (selectedResult.limitingFactor !== 'age' && selectedResult.spec.maxMonths) {
+            secondaryParts.push(`권장 월령 ${selectedResult.spec.maxMonths}개월`);
+          }
+
+          return (
+            <p className="text-[#1F2421] font-medium tabular-nums break-keep">
+              먼저 오는 졸업: {earliestLabel}
+              {secondaryParts.length > 0 ? ` · ${secondaryParts.join(' · ')}` : ''}
+            </p>
+          );
+        })()}
       </div>
     </section>
   );

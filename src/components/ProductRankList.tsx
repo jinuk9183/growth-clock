@@ -188,23 +188,26 @@ export function ProductRankList({
                   </div>
                 </div>
 
-                {/* Middle/Right column: Remaining months & KRW/day key figures */}
-                <div className="grid grid-cols-2 gap-4 pt-3 border-t border-[#EFEAE0] lg:border-t-0 lg:pt-0 lg:w-52 shrink-0 tabular-nums">
-                  <div>
-                    <div className="text-[11px] text-[#6E746F]">남은 사용 기간</div>
-                    <div className={`text-base sm:text-lg font-bold ${meta.colorClass}`}>
-                      {result.remainingMonths === null
-                        ? '한도 미등록'
-                        : result.remainingMonths <= 0
-                          ? '사용 종료'
+                {/* Right column: Graduation year-month #1 largest, remaining months & KRW/day below */}
+                <div className="pt-3 border-t border-[#EFEAE0] lg:border-t-0 lg:pt-0 lg:w-56 lg:text-right shrink-0 tabular-nums">
+                  <div className="text-[11px] text-[#6E746F]">예상 졸업 시점</div>
+                  <div className={`text-lg sm:text-xl font-bold leading-tight mt-0.5 ${meta.colorClass}`}>
+                    {result.spec.specStatus === 'unregistered' || result.remainingMonths === null
+                      ? '한도 미등록'
+                      : result.remainingMonths <= 0
+                        ? '사용 종료'
+                        : result.graduationDate
+                          ? `${formatShortDate(result.graduationDate)}까지`
                           : `${result.remainingMonths.toFixed(1)}개월`}
-                    </div>
                   </div>
-                  <div>
-                    <div className="text-[11px] text-[#6E746F]">하루당 진짜 비용</div>
-                    <div className="text-base sm:text-lg font-bold text-[#1F2421]">
-                      {result.dailyCostKrw !== null ? formatKrw(result.dailyCostKrw) : '—'}
-                    </div>
+                  <div className="mt-1 text-xs text-[#545B56]">
+                    {result.spec.specStatus === 'unregistered' || result.remainingMonths === null
+                      ? '공식 신장·체중 상한 미확인'
+                      : result.remainingMonths <= 0
+                        ? '한도 초과 · 교체 대안 확인'
+                        : `${result.remainingMonths.toFixed(1)}개월 남음${
+                            result.dailyCostKrw !== null ? ` · 하루 ${formatKrw(result.dailyCostKrw)}` : ''
+                          }`}
                   </div>
                 </div>
               </div>

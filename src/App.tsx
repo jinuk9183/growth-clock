@@ -6,6 +6,7 @@ import snapshotFallback from '../data/genrank-snapshot.json';
 import { ChildInputBar } from './components/ChildInputBar';
 import { CompareAndLogDrawer } from './components/CompareAndLogDrawer';
 import { GenRankInsightsPanel } from './components/GenRankInsightsPanel';
+import { GraduationVerdictBanner } from './components/GraduationVerdictBanner';
 import { GrowthCurveChart } from './components/GrowthCurveChart';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ProductRankList, type SortMode } from './components/ProductRankList';
@@ -302,6 +303,14 @@ export default function App() {
     }
   };
 
+  const handleSelectProductAndScroll = (slug: string) => {
+    setSelectedSlug(slug);
+    const anchor = document.getElementById('graduation-verdict-anchor');
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleShowAlternatives = (current: ProductGraduationResult) => {
     const better = categoryResults
       .filter(
@@ -472,17 +481,19 @@ export default function App() {
               <LoadingSkeleton />
             ) : activeCategory ? (
               <div className="space-y-6">
-                <InsightBanner
-                  category={activeCategory}
-                  results={categoryResults}
-                  measurementWeek={snapshot.measurementWeek}
-                  onJumpToBetterValue={handleJumpToBetterValue}
-                />
+                <GraduationVerdictBanner result={selectedResult} />
 
                 <GrowthCurveChart
                   kdca={kdca}
                   child={child}
                   selectedResult={selectedResult}
+                />
+
+                <InsightBanner
+                  category={activeCategory}
+                  results={categoryResults}
+                  measurementWeek={snapshot.measurementWeek}
+                  onJumpToBetterValue={handleJumpToBetterValue}
                 />
 
                 {categoryResults.length === 0 ? (
@@ -493,7 +504,7 @@ export default function App() {
                     sortMode={sortMode}
                     onChangeSort={setSortMode}
                     selectedSlug={selectedResult?.item.slug ?? null}
-                    onSelectProduct={setSelectedSlug}
+                    onSelectProduct={handleSelectProductAndScroll}
                     compareSlugs={compareSlugs}
                     onToggleCompare={toggleCompare}
                     onDownloadIcs={handleDownloadIcs}
