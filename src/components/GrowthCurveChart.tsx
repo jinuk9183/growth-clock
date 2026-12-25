@@ -15,7 +15,7 @@ interface GrowthCurveChartProps {
 
 const CHART_W = 640;
 const CHART_H = 300;
-const PAD = { top: 24, right: 24, bottom: 42, left: 48 };
+const PAD = { top: 24, right: 48, bottom: 42, left: 48 };
 const PLOT_W = CHART_W - PAD.left - PAD.right;
 const PLOT_H = CHART_H - PAD.top - PAD.bottom;
 
@@ -257,19 +257,27 @@ export function GrowthCurveChart({ kdca, child, selectedResult }: GrowthCurveCha
             strokeWidth="1"
           />
 
-          {/* Reference end labels */}
+          {/* Reference end labels placed cleanly in right margin */}
           {(() => {
             const last = chartData.visibleAnchors[chartData.visibleAnchors.length - 1];
             if (!last) return null;
+            const endX = chartData.xScale(last.m) + 6;
+            const rawY97 = chartData.yScale(last.p97);
+            const rawY50 = chartData.yScale(last.p50);
+            const rawY3 = chartData.yScale(last.p3);
+            const minGap = 12;
+            const y97 = rawY97;
+            const y50 = Math.max(y97 + minGap, rawY50);
+            const y3 = Math.max(y50 + minGap, rawY3);
             return (
               <g fontSize="10" fill="#6E746F" className="tabular-nums">
-                <text x={chartData.xScale(last.m) - 2} y={chartData.yScale(last.p97) - 5} textAnchor="end">
+                <text x={endX} y={y97} textAnchor="start" dominantBaseline="middle">
                   97%
                 </text>
-                <text x={chartData.xScale(last.m) - 2} y={chartData.yScale(last.p50) - 5} textAnchor="end">
+                <text x={endX} y={y50} textAnchor="start" dominantBaseline="middle">
                   50%
                 </text>
-                <text x={chartData.xScale(last.m) - 2} y={chartData.yScale(last.p3) + 12} textAnchor="end">
+                <text x={endX} y={y3} textAnchor="start" dominantBaseline="middle">
                   3%
                 </text>
               </g>

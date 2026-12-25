@@ -10,7 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const BASE_URL = (process.env.GENRANK_API_BASE_URL || 'https://api.genrank.com/v2').replace(/\/+$/, '');
+const BASE_URL = (process.env.GENRANK_API_BASE_URL || 'https://www.genrank.com/api/v2').replace(/\/+$/, '');
 const API_KEY = (process.env.GENRANK_API_KEY || '').trim();
 const SNAPSHOT_FILE = path.resolve(process.cwd(), 'data', 'genrank-snapshot.json');
 
@@ -28,7 +28,11 @@ function getIsoWeekLabel(date = new Date()) {
 
 async function fetchJson(endpoint, params = {}) {
   const parsed = new URL(`${BASE_URL}/${endpoint}`);
-  if (parsed.hostname !== 'api.genrank.com' && !parsed.hostname.endsWith('.genrank.com')) {
+  if (
+    parsed.hostname !== 'www.genrank.com' &&
+    parsed.hostname !== 'genrank.com' &&
+    !parsed.hostname.endsWith('.genrank.com')
+  ) {
     throw new Error(`허용되지 않은 호스트입니다: ${parsed.hostname}`);
   }
   for (const [k, v] of Object.entries(params)) {

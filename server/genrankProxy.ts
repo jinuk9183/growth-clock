@@ -7,7 +7,7 @@ const ALLOWED_CATEGORY_SLUGS = new Set([
   'products-baby-clothing',
 ]);
 
-const DEFAULT_BASE_URL = 'https://api.genrank.com/v2';
+const DEFAULT_BASE_URL = 'https://www.genrank.com/api/v2';
 const SNAPSHOT_PATH = path.resolve(process.cwd(), 'data', 'genrank-snapshot.json');
 
 export function loadLocalSnapshot(): Record<string, unknown> {
@@ -32,8 +32,12 @@ function getSafeBaseUrl(): URL {
   ) {
     throw new Error('Blocked private host for GenRank API base URL');
   }
-  // Strict allowlist for GenRank host
-  if (hostname !== 'api.genrank.com' && !hostname.endsWith('.genrank.com')) {
+  // Strict allowlist for GenRank hosts (www.genrank.com, genrank.com, subdomains)
+  if (
+    hostname !== 'www.genrank.com' &&
+    hostname !== 'genrank.com' &&
+    !hostname.endsWith('.genrank.com')
+  ) {
     throw new Error('Disallowed GenRank API hostname');
   }
   return parsed;

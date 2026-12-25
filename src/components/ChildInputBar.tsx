@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookmarkPlus, Search, X } from 'lucide-react';
 import { ageMonthsToBirthDate, birthDateToAgeMonths } from '../lib/growth';
 import type { ChildProfile, GenRankCategory, Sex } from '../types';
@@ -27,13 +27,50 @@ export function ChildInputBar({
   justSavedLog,
 }: ChildInputBarProps) {
   const [ageInputMode, setAgeInputMode] = useState<'months' | 'birthDate'>('months');
+  const [ageDraft, setAgeDraft] = useState<string>(() => String(Math.round(child.ageMonths)));
+  const [heightDraft, setHeightDraft] = useState<string>(() => String(child.heightCm));
+  const [weightDraft, setWeightDraft] = useState<string>(() => String(child.weightKg));
+  const [editingField, setEditingField] = useState<'age' | 'height' | 'weight' | null>(null);
+
+  // Sync local drafts when child changes externally (e.g. loading a saved growth log or birthdate change)
+  useEffect(() => {
+    if (editingField !== 'age') setAgeDraft(String(Math.round(child.ageMonths)));
+  }, [child.ageMonths, editingField]);
+
+  useEffect(() => {
+    if (editingField !== 'height') setHeightDraft(String(child.heightCm));
+  }, [child.heightCm, editingField]);
+
+  useEffect(() => {
+    if (editingField !== 'weight') setWeightDraft(String(child.weightKg));
+  }, [child.weightKg, editingField]);
 
   const updateSex = (sex: Sex) => onChangeChild({ ...child, sex });
 
-  const updateMonths = (raw: string) => {
+  const handleAgeChange = (raw: string) => {
+    setAgeDraft(raw);
+    if (raw.trim() === '') return;
     const val = Number(raw);
     if (Number.isNaN(val)) return;
-    const clamped = Math.max(0, Math.min(216, Math.round(val)));
+    if (val >= 0 && val <= 216) {
+      const rounded = Math.round(val);
+      onChangeChild({
+        ...child,
+        ageMonths: rounded,
+        birthDate: ageMonthsToBirthDate(rounded),
+      });
+    }
+  };
+
+  const commitAge = () => {
+    setEditingField(null);
+    const trimmed = ageDraft.trim();
+    if (trimmed === '' || Number.isNaN(Number(trimmed))) {
+      setAgeDraft(String(Math.round(child.ageMonths)));
+      return;
+    }
+    const clamped = Math.max(0, Math.min(216, Math.round(Number(trimmed))));
+    setAgeDraft(String(clamped));
     onChangeChild({
       ...child,
       ageMonths: clamped,
@@ -43,6 +80,7 @@ export function ChildInputBar({
 
   const updateBirthDate = (birthDate: string) => {
     const ageMonths = birthDateToAgeMonths(birthDate);
+    setAgeDraft(String(Math.round(ageMonths)));
     onChangeChild({
       ...child,
       birthDate,
@@ -50,16 +88,48 @@ export function ChildInputBar({
     });
   };
 
-  const updateHeight = (raw: string) => {
+  const handleHeightChange = (raw: string) => {
+    setHeightDraft(raw);
+    if (raw.trim() === '' || raw.endsWith('.')) return;
     const val = Number(raw);
     if (Number.isNaN(val)) return;
-    onChangeChild({ ...child, heightCm: Math.max(40, Math.min(190, val)) });
+    if (val >= 40 && val <= 190) {
+      onChangeChild({ ...child, heightCm: Math.round(val * 10) / 10 });
+    }
   };
 
-  const updateWeight = (raw: string) => {
+  const commitHeight = () => {
+    setEditingField(null);
+    const trimmed = heightDraft.trim();
+    if (trimmed === '' || Number.isNaN(Number(trimmed))) {
+      setHeightDraft(String(child.heightCm));
+      return;
+    }
+    const clamped = Math.max(40, Math.min(190, Math.round(Number(trimmed) * 10) / 10));
+    setHeightDraft(String(clamped));
+    onChangeChild({ ...child, heightCm: clamped });
+  };
+
+  const handleWeightChange = (raw: string) => {
+    setWeightDraft(raw);
+    if (raw.trim() === '' || raw.endsWith('.')) return;
     const val = Number(raw);
     if (Number.isNaN(val)) return;
-    onChangeChild({ ...child, weightKg: Math.max(2, Math.min(95, val)) });
+    if (val >= 2 && val <= 95) {
+      onChangeChild({ ...child, weightKg: Math.round(val * 10) / 10 });
+    }
+  };
+
+  const commitWeight = () => {
+    setEditingField(null);
+    const trimmed = weightDraft.trim();
+    if (trimmed === '' || Number.isNaN(Number(trimmed))) {
+      setWeightDraft(String(child.weightKg));
+      return;
+    }
+    const clamped = Math.max(2, Math.min(95, Math.round(Number(trimmed) * 10) / 10));
+    setWeightDraft(String(clamped));
+    onChangeChild({ ...child, weightKg: clamped });
   };
 
   return (
@@ -155,8 +225,10 @@ export function ChildInputBar({
                 min={0}
                 max={216}
                 step={1}
-                value={Math.round(child.ageMonths)}
-                onChange={(e) => updateMonths(e.target.value)}
+                value={ageDraft}
+                onFocus={() => setEditingField('age')}
+                onChange={(e) => handleAgeChange(e.target.value)}
+                onBlur={commitAge}
                 className="w-full min-h-[46px] px-3 pr-11 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
@@ -187,8 +259,10 @@ export function ChildInputBar({
               min={40}
               max={190}
               step={0.5}
-              value={child.heightCm}
-              onChange={(e) => updateHeight(e.target.value)}
+              value={heightDraft}
+              onFocus={() => setEditingField('height')}
+              onChange={(e) => handleHeightChange(e.target.value)}
+              onBlur={commitHeight}
               className="w-full min-h-[46px] px-3 pr-9 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
             />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
@@ -210,8 +284,10 @@ export function ChildInputBar({
               min={2}
               max={95}
               step={0.1}
-              value={child.weightKg}
-              onChange={(e) => updateWeight(e.target.value)}
+              value={weightDraft}
+              onFocus={() => setEditingField('weight')}
+              onChange={(e) => handleWeightChange(e.target.value)}
+              onBlur={commitWeight}
               className="w-full min-h-[46px] px-3 pr-9 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
             />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">

@@ -24,7 +24,7 @@ jobs:
       - name: Fetch weekly GenRank API v2 snapshot
         env:
           GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
-          GENRANK_API_BASE_URL: https://api.genrank.com/v2
+          GENRANK_API_BASE_URL: https://www.genrank.com/api/v2
         run: npm run fetch:snapshot
 
       - name: Commit updated snapshot if changed
