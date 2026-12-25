@@ -1,8 +1,10 @@
-import { ArrowDown, ArrowUp, ArrowUpRight, Bookmark, CalendarPlus, Check, ExternalLink } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Bookmark, CalendarPlus, Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { formatKrw, formatShortDate } from '../lib/growth';
 import type { GraduationStatus, ProductGraduationResult } from '../types';
 
 export type SortMode = 'dailyCost' | 'remainingMonths' | 'aiRank';
+
+const DEFAULT_VISIBLE_COUNT = 3;
 
 interface ProductRankListProps {
   results: ProductGraduationResult[];
@@ -15,6 +17,9 @@ interface ProductRankListProps {
   onDownloadIcs: (result: ProductGraduationResult) => void;
   onShowAlternatives: (result: ProductGraduationResult) => void;
   onOpenDetail: (slug: string) => void;
+  showAll: boolean;
+  onToggleShowAll: () => void;
+  isSearching?: boolean;
 }
 
 const STATUS_META: Record<GraduationStatus, { label: string; colorClass: string; barColor: string }> = {
@@ -35,11 +40,34 @@ export function ProductRankList({
   onDownloadIcs,
   onShowAlternatives,
   onOpenDetail,
+  showAll,
+  onToggleShowAll,
+  isSearching = false,
 }: ProductRankListProps) {
   const maxRemaining = Math.max(
     12,
     ...results.map((r) => (r.remainingMonths !== null && r.remainingMonths > 0 ? r.remainingMonths : 0))
   );
+
+  const canCollapse = !isSearching && results.length > DEFAULT_VISIBLE_COUNT;
+  const isCollapsed = canCollapse && !showAll;
+
+  // Build visible slice preserving true sorted rank index (always include selected product if outside top 6)
+  const visibleEntries = results.map((result, originalIndex) => ({ result, originalIndex }));
+  let displayedEntries = visibleEntries;
+  if (isCollapsed) {
+    const topSlice = visibleEntries.slice(0, DEFAULT_VISIBLE_COUNT);
+    if (selectedSlug && !topSlice.some((e) => e.result.item.slug === selectedSlug)) {
+      const selectedEntry = visibleEntries.find((e) => e.result.item.slug === selectedSlug);
+      if (selectedEntry) {
+        displayedEntries = [...topSlice.slice(0, DEFAULT_VISIBLE_COUNT - 1), selectedEntry];
+      } else {
+        displayedEntries = topSlice;
+      }
+    } else {
+      displayedEntries = topSlice;
+    }
+  }
 
   return (
     <section aria-label="AI 추천 순위 vs 실제 사용 기간 비교 목록">
@@ -47,7 +75,9 @@ export function ProductRankList({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-3 border-b border-[#1F2421]">
         <div>
           <p className="text-xs text-[#545B56] mb-0.5 tabular-nums">
-            총 {results.length}개 모델 · 행을 탭하면 위 성장곡선에 한도선이 표시됩니다
+            {isCollapsed
+              ? `총 ${results.length}개 중 상위 ${displayedEntries.length}개 표시 · 탭하면 위 차트에 반영`
+              : `총 ${results.length}개 모델 · 행을 탭하면 위 차트에 반영됩니다`}
           </p>
           <h2 className="text-lg sm:text-xl font-semibold text-[#1F2421] tracking-tight">
             AI 추천 순위와 하루당 진짜 비용 비교
@@ -80,7 +110,7 @@ export function ProductRankList({
 
       {/* Product rows (journal ledger layout, zero cookie-cutter stat boxes) */}
       <div className="divide-y divide-[#E5DFD3] bg-[#FFFFFF] border-x border-b border-[#E5DFD3] rounded-b-xl">
-        {results.map((result, idx) => {
+        {displayedEntries.map(({ result, originalIndex: idx }) => {
           const isSelected = result.item.slug === selectedSlug;
           const isCompared = compareSlugs.includes(result.item.slug);
           const meta = STATUS_META[result.status];
@@ -265,6 +295,29 @@ export function ProductRankList({
             </article>
           );
         })}
+
+        {canCollapse && (
+          <div className="p-3 sm:p-4 bg-[#FBF8F3]/70 flex justify-center">
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={onToggleShowAll}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-5 w-full sm:w-auto rounded-lg border border-[#D2C9B8] bg-[#FFFFFF] hover:bg-[#F4EFE6] text-sm font-semibold text-[#1B4332] transition-colors tabular-nums cursor-pointer"
+            >
+              {showAll ? (
+                <>
+                  <span>상위 {DEFAULT_VISIBLE_COUNT}개만 접어두기</span>
+                  <ChevronUp className="w-4 h-4" strokeWidth={1.8} />
+                </>
+              ) : (
+                <>
+                  <span>전체 {results.length}개 펼쳐보기</span>
+                  <ChevronDown className="w-4 h-4" strokeWidth={1.8} />
+                </>
+              )}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

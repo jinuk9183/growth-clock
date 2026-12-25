@@ -6,15 +6,16 @@ interface ValueScatterChartProps {
   results: ProductGraduationResult[];
   selectedSlug: string | null;
   onSelect: (slug: string) => void;
+  embedded?: boolean;
 }
 
 const CHART_W = 640;
-const CHART_H = 330;
-const PAD = { top: 28, right: 28, bottom: 48, left: 52 };
+const CHART_H = 270;
+const PAD = { top: 24, right: 28, bottom: 42, left: 52 };
 const PLOT_W = CHART_W - PAD.left - PAD.right;
 const PLOT_H = CHART_H - PAD.top - PAD.bottom;
 
-export function ValueScatterChart({ results, selectedSlug, onSelect }: ValueScatterChartProps) {
+export function ValueScatterChart({ results, selectedSlug, onSelect, embedded = false }: ValueScatterChartProps) {
   const data = useMemo(() => {
     const points = results.filter(
       (r) =>
@@ -71,7 +72,13 @@ export function ValueScatterChart({ results, selectedSlug, onSelect }: ValueScat
     };
   }, [results]);
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div className="py-8 text-center text-xs sm:text-sm text-[#6E746F]">
+        현재 성장 수치 기준으로 하루당 비용 비교가 가능한 AI 집계 모델이 부족합니다.
+      </div>
+    );
+  }
 
   const selectedPoint =
     data.points.find((p) => p.item.slug === selectedSlug) ?? null;
@@ -79,17 +86,22 @@ export function ValueScatterChart({ results, selectedSlug, onSelect }: ValueScat
   const midX = data.xScale(data.medianCost);
   const midY = data.yScale(data.medianRank);
 
+  const Wrapper = embedded ? 'div' : 'section';
+  const wrapperClass = embedded
+    ? 'space-y-2.5'
+    : 'bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-4 sm:p-5 space-y-2.5';
+
   return (
-    <section
+    <Wrapper
       aria-label="AI 추천 순위 대 하루당 진짜 비용 산점도 차트"
-      className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-4 sm:p-6 space-y-3"
+      className={wrapperClass}
     >
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between pb-3 border-b border-[#E5DFD3]">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between pb-2.5 border-b border-[#E5DFD3]">
         <div>
-          <p className="text-xs text-[#545B56] mb-0.5">
+          <p className="text-[11px] sm:text-xs text-[#545B56] mb-0.5">
             X축 하루당 비용(원/일) · Y축 GenRank AI 순위(#1이 위) · 점을 눌러 비교하세요
           </p>
-          <h2 className="text-lg font-semibold text-[#1F2421] tracking-tight">
+          <h2 className="text-base sm:text-lg font-semibold text-[#1F2421] tracking-tight">
             AI 추천 순위 vs 하루당 진짜 비용 (사분면)
           </h2>
         </div>
@@ -98,10 +110,10 @@ export function ValueScatterChart({ results, selectedSlug, onSelect }: ValueScat
         </span>
       </div>
 
-      <div className="w-full chart-paper-grid border border-[#E5DFD3] rounded-lg p-2 sm:p-3 overflow-hidden">
+      <div className="w-full chart-paper-grid border border-[#E5DFD3] rounded-lg p-1.5 sm:p-2.5 overflow-hidden">
         <svg
           viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-          className="w-full h-auto block"
+          className="w-full max-h-[320px] h-auto block mx-auto"
           role="img"
           aria-label="AI 추천 순위 대비 하루당 비용 사분면 산점도"
         >
@@ -320,6 +332,6 @@ export function ValueScatterChart({ results, selectedSlug, onSelect }: ValueScat
           중앙선 기준: 하루 {formatKrw(data.medianCost)} / AI #{data.medianRank}
         </span>
       </div>
-    </section>
+    </Wrapper>
   );
 }

@@ -5,16 +5,14 @@ import limitsFallback from '../data/product-limits.json';
 import snapshotFallback from '../data/genrank-snapshot.json';
 import clothingBrandsFallback from '../data/clothing-brands.json';
 import { ChildInputBar } from './components/ChildInputBar';
+import { ChartsTabCard, type ChartTabId } from './components/ChartsTabCard';
 import { ClothingSizeView } from './components/ClothingSizeView';
 import { CompareAndLogDrawer } from './components/CompareAndLogDrawer';
 import { GenRankInsightsPanel } from './components/GenRankInsightsPanel';
 import { GraduationVerdictBanner } from './components/GraduationVerdictBanner';
-import { GrowthCurveChart } from './components/GrowthCurveChart';
-import { LifespanTimelineChart } from './components/LifespanTimelineChart';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ProductRankList, type SortMode } from './components/ProductRankList';
 import { InsightBanner } from './components/InsightBanner';
-import { ValueScatterChart } from './components/ValueScatterChart';
 import { ApiErrorState, EmptySearchState, LoadingSkeleton } from './components/StateViews';
 import {
   ageMonthsToBirthDate,
@@ -82,6 +80,8 @@ export default function App() {
   const [child, setChild] = useState<ChildProfile>(() => loadSavedChildProfile() ?? DEFAULT_CHILD);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortMode, setSortMode] = useState<SortMode>('dailyCost');
+  const [chartTab, setChartTab] = useState<ChartTabId>('curve');
+  const [showAllProducts, setShowAllProducts] = useState<boolean>(false);
 
   const [compareSlugs, setCompareSlugs] = useState<string[]>(() => loadCompareSlugs());
   const [growthLogs, setGrowthLogs] = useState<GrowthLogEntry[]>(() => loadGrowthLogs());
@@ -310,6 +310,10 @@ export default function App() {
     setDetailItemSlug(null);
     setActiveCategorySlug(slug);
     setSelectedSlug(null);
+    setShowAllProducts(false);
+    if (slug === 'products-baby-clothing') {
+      setChartTab((prev) => (prev === 'scatter' ? 'curve' : prev));
+    }
     setApiError(null);
     if (window.location.pathname !== `/c/${slug}`) {
       window.history.pushState({}, '', `/c/${slug}`);
@@ -372,10 +376,16 @@ export default function App() {
 
   const handleJumpToBetterValue = (slug: string) => {
     setSelectedSlug(slug);
-    const el = document.getElementById(`product-row-${slug}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const targetIdx = categoryResults.findIndex((r) => r.item.slug === slug);
+    if (targetIdx >= 3) {
+      setShowAllProducts(true);
     }
+    window.setTimeout(() => {
+      const el = document.getElementById(`product-row-${slug}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 60);
   };
 
   const handleSelectProductAndScroll = (slug: string) => {
@@ -477,7 +487,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
         {detailResult ? (
           <ProductDetailView
             result={detailResult}
@@ -521,7 +531,7 @@ export default function App() {
                 </button>
               </div>
 
-              <h1 className="text-[clamp(1.45rem,3.4vw,2.25rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
+              <h1 className="text-[clamp(1.3rem,3vw,1.95rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
                 AI가 1위로 추천한 그 육아템, 우리 아이는 몇 달 뒤에 작아질까요?
               </h1>
             </section>
@@ -550,17 +560,23 @@ export default function App() {
             ) : loading ? (
               <LoadingSkeleton />
             ) : activeCategory ? (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 <GraduationVerdictBanner
                   result={selectedResult}
                   productOptions={allCategoryProducts}
                   onSelectProduct={setSelectedSlug}
                 />
 
-                <GrowthCurveChart
+                <ChartsTabCard
+                  activeTab={chartTab}
+                  onChangeTab={setChartTab}
+                  isClothing={activeCategory.slug === 'products-baby-clothing'}
                   kdca={kdca}
                   child={child}
                   selectedResult={selectedResult}
+                  allResults={allCategoryProducts}
+                  recommendedClothingSlug={recommendedClothingSlug}
+                  onSelectProduct={setSelectedSlug}
                 />
 
                 {activeCategory.slug === 'products-baby-clothing' ? (
@@ -572,28 +588,12 @@ export default function App() {
                     onSelectSize={handleSelectProductAndScroll}
                     onDownloadIcs={handleDownloadIcs}
                     child={child}
-                    kdca={kdca}
                     clothingBrands={clothingBrands}
                     measurementWeek={snapshot.measurementWeek}
                     engines={snapshot.engines}
                   />
                 ) : (
                   <>
-                    <LifespanTimelineChart
-                      mode="gear"
-                      results={allCategoryProducts}
-                      child={child}
-                      kdca={kdca}
-                      selectedSlug={selectedResult?.item.slug ?? null}
-                      onSelect={handleSelectProductAndScroll}
-                    />
-
-                    <ValueScatterChart
-                      results={allCategoryProducts}
-                      selectedSlug={selectedResult?.item.slug ?? null}
-                      onSelect={handleSelectProductAndScroll}
-                    />
-
                     <InsightBanner
                       category={activeCategory}
                       results={allCategoryProducts}
@@ -644,6 +644,9 @@ export default function App() {
                         onDownloadIcs={handleDownloadIcs}
                         onShowAlternatives={handleShowAlternatives}
                         onOpenDetail={navigateToDetail}
+                        showAll={showAllProducts}
+                        onToggleShowAll={() => setShowAllProducts((prev) => !prev)}
+                        isSearching={searchQuery.trim().length > 0}
                       />
                     )}
                   </>

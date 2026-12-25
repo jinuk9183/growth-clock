@@ -56,10 +56,10 @@ export function GraduationVerdictBanner({
     <section
       id="graduation-verdict-anchor"
       aria-label="선택 제품 한눈에 보기 졸업 결론"
-      className={`scroll-mt-16 rounded-xl border ${borderColor} ${bgColor} px-4 py-3.5 sm:px-6 sm:py-4`}
+      className={`scroll-mt-16 rounded-xl border ${borderColor} ${bgColor} px-4 py-3 sm:px-5 sm:py-3.5`}
     >
       {/* Top row: Quick product selector + label */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between mb-1.5">
         <p className="text-xs font-medium text-[#545B56]">
           {isClothingSize ? '선택 표준 호수 졸업 결론' : '선택 제품 졸업 결론'}
         </p>
@@ -73,7 +73,7 @@ export function GraduationVerdictBanner({
               id="quick-product-select"
               value={result.item.slug}
               onChange={(e) => onSelectProduct(e.target.value)}
-              className="min-h-[38px] max-w-full sm:max-w-[280px] px-2.5 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-xs sm:text-sm font-medium text-[#1F2421] truncate cursor-pointer"
+              className="min-h-[36px] max-w-full sm:max-w-[280px] px-2.5 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-xs sm:text-sm font-medium text-[#1F2421] truncate cursor-pointer"
             >
               {productOptions.map((opt) => (
                 <option key={opt.item.slug} value={opt.item.slug}>
@@ -90,12 +90,12 @@ export function GraduationVerdictBanner({
       </div>
 
       <h2
-        className={`text-lg sm:text-2xl font-bold tracking-tight leading-snug break-keep tabular-nums ${headlineColor}`}
+        className={`text-lg sm:text-[22px] font-bold tracking-tight leading-snug break-keep tabular-nums ${headlineColor}`}
       >
         {verdictLine}
       </h2>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium tabular-nums">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium tabular-nums">
         <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
           종료 사유: {result.limitingDetail}
         </span>

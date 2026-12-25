@@ -12,15 +12,16 @@ interface GrowthCurveChartProps {
   kdca: KdcaGrowthDataset;
   child: ChildProfile;
   selectedResult: ProductGraduationResult | null;
+  embedded?: boolean;
 }
 
 const CHART_W = 640;
-const CHART_H = 300;
-const PAD = { top: 24, right: 48, bottom: 42, left: 48 };
+const CHART_H = 255;
+const PAD = { top: 20, right: 48, bottom: 34, left: 46 };
 const PLOT_W = CHART_W - PAD.left - PAD.right;
 const PLOT_H = CHART_H - PAD.top - PAD.bottom;
 
-export function GrowthCurveChart({ kdca, child, selectedResult }: GrowthCurveChartProps) {
+export function GrowthCurveChart({ kdca, child, selectedResult, embedded = false }: GrowthCurveChartProps) {
   const defaultMetric: 'height' | 'weight' =
     selectedResult?.limitingFactor === 'height'
       ? 'height'
@@ -103,17 +104,22 @@ export function GrowthCurveChart({ kdca, child, selectedResult }: GrowthCurveCha
   const heightPct = estimatePercentile(kdca.heightCm[child.sex], child.ageMonths, child.heightCm);
   const weightPct = estimatePercentile(kdca.weightKg[child.sex], child.ageMonths, child.weightKg);
 
+  const Wrapper = embedded ? 'div' : 'section';
+  const wrapperClass = embedded
+    ? ''
+    : 'bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-4 sm:p-5';
+
   return (
-    <section
+    <Wrapper
       aria-label="소아청소년 성장곡선 및 졸업 예상 교차점 차트"
-      className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-4 sm:p-6"
+      className={wrapperClass}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
         <div className="min-w-0">
-          <p className="text-xs text-[#545B56] mb-1">
+          <p className="text-[11px] sm:text-xs text-[#545B56] mb-0.5 tabular-nums">
             2017 소아청소년 성장도표 · {child.sex === 'male' ? '남아' : '여아'} · 신장 {heightPct}백분위 / 체중 {weightPct}백분위
           </p>
-          <h2 className="text-lg sm:text-xl font-semibold text-[#1F2421] tracking-tight break-keep">
+          <h2 className="text-base sm:text-lg font-semibold text-[#1F2421] tracking-tight break-keep">
             {selectedResult
               ? `${selectedResult.spec.name} 졸업 예상 곡선`
               : '우리 아이 현재 성장 위치'}
@@ -147,10 +153,10 @@ export function GrowthCurveChart({ kdca, child, selectedResult }: GrowthCurveCha
       </div>
 
       {/* Responsive SVG growth journal chart */}
-      <div className="w-full chart-paper-grid border border-[#E5DFD3] rounded-lg p-2 sm:p-3 overflow-hidden">
+      <div className="w-full chart-paper-grid border border-[#E5DFD3] rounded-lg p-1.5 sm:p-2.5 overflow-hidden">
         <svg
           viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-          className="w-full h-auto block"
+          className="w-full max-h-[320px] h-auto block mx-auto"
           role="img"
           aria-label={`${child.sex === 'male' ? '남아' : '여아'} ${metric === 'height' ? '신장' : '체중'} 백분위 성장곡선 차트`}
         >
@@ -471,6 +477,6 @@ export function GrowthCurveChart({ kdca, child, selectedResult }: GrowthCurveCha
           );
         })()}
       </div>
-    </section>
+    </Wrapper>
   );
 }

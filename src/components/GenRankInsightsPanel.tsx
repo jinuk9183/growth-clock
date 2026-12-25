@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import type { GenRankCategory } from '../types';
 
 interface GenRankInsightsPanelProps {
@@ -18,43 +18,60 @@ export function GenRankInsightsPanel({
   const [tab, setTab] = useState<'matrix' | 'citations' | 'history'>('matrix');
 
   return (
-    <section
+    <details
       aria-label="GenRank AI 6곳 편차, 인용 출처 및 주차별 추이"
-      className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-4 sm:p-6"
+      className="group bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl overflow-hidden"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-[#E5DFD3]">
-        <div>
-          <p className="text-xs text-[#545B56] mb-0.5 tabular-nums">
-            출처: GenRank.com API v2 · 측정 주 {measurementWeek} · 질문 {category.totalPrompts}개
-          </p>
-          <h2 className="text-lg font-semibold text-[#1F2421] tracking-tight">
+      <summary className="list-none [&::-webkit-details-marker]:hidden px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#FBF8F3] transition-colors select-none">
+        <div className="min-w-0">
+          <h2 className="text-sm sm:text-base font-semibold text-[#1F2421] tracking-tight truncate">
             {category.label} AI 추천 근거 데이터
           </h2>
+          <p className="text-[11px] sm:text-xs text-[#545B56] mt-0.5 tabular-nums truncate">
+            출처: GenRank.com · 측정 주 {measurementWeek} · 질문 {category.totalPrompts}개 · 한도 언급률{' '}
+            {category.citations.mentionsLimitRatio.toFixed(1)}%
+          </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#F4EFE6] rounded-lg self-start overflow-x-auto no-scrollbar max-w-full">
-          {(
-            [
-              { id: 'matrix', label: 'AI 6곳 편차' },
-              { id: 'citations', label: '인용 출처' },
-              { id: 'history', label: '주차별 추이' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`min-h-[38px] px-3 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
-                tab === item.id
-                  ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
-                  : 'text-[#545B56] hover:text-[#1F2421]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <span className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-md border border-[#D2C9B8] bg-[#FBF8F3] text-xs font-medium text-[#1B4332] whitespace-nowrap shrink-0">
+          <span className="group-open:hidden">펼쳐 보기</span>
+          <span className="hidden group-open:inline">접기</span>
+          <ChevronDown
+            className="w-3.5 h-3.5 transition-transform duration-200 group-open:rotate-180"
+            strokeWidth={1.8}
+          />
+        </span>
+      </summary>
+
+      <div className="px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4 border-t border-[#E5DFD3]">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#EFEAE0]">
+          <p className="text-xs text-[#545B56] tabular-nums">
+            AI 6곳 편차(매트릭스) · 인용 출처 · 주차별 한도 언급률 추이
+          </p>
+
+          <div className="flex items-center gap-1 p-1 bg-[#F4EFE6] rounded-lg self-start overflow-x-auto no-scrollbar max-w-full">
+            {(
+              [
+                { id: 'matrix', label: 'AI 6곳 편차' },
+                { id: 'citations', label: '인용 출처' },
+                { id: 'history', label: '주차별 추이' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`min-h-[36px] px-3 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                  tab === item.id
+                    ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
+                    : 'text-[#545B56] hover:text-[#1F2421]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
       {/* /matrix tab */}
       {tab === 'matrix' && (
@@ -214,6 +231,7 @@ export function GenRankInsightsPanel({
           </p>
         </div>
       )}
-    </section>
+      </div>
+    </details>
   );
 }

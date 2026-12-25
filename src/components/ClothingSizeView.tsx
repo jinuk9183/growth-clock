@@ -4,10 +4,8 @@ import type {
   ChildProfile,
   ClothingBrandsDataset,
   GenRankCategory,
-  KdcaGrowthDataset,
   ProductGraduationResult,
 } from '../types';
-import { LifespanTimelineChart } from './LifespanTimelineChart';
 
 interface ClothingSizeViewProps {
   category: GenRankCategory;
@@ -17,7 +15,6 @@ interface ClothingSizeViewProps {
   onSelectSize: (slug: string) => void;
   onDownloadIcs: (result: ProductGraduationResult) => void;
   child: ChildProfile;
-  kdca: KdcaGrowthDataset;
   clothingBrands: ClothingBrandsDataset;
   measurementWeek: string;
   engines: string[];
@@ -38,7 +35,6 @@ export function ClothingSizeView({
   onSelectSize,
   onDownloadIcs,
   child,
-  kdca,
   clothingBrands,
   measurementWeek,
   engines,
@@ -239,17 +235,6 @@ export function ClothingSizeView({
           . 내의·실내복은 정사이즈, 아우터·두꺼운 겨울옷은 한 치수 여유 선택이 일반적입니다.
         </p>
       </section>
-
-      {/* 1.5 Seasonal Lifespan Timeline Bar (80~140호) */}
-      <LifespanTimelineChart
-        mode="clothing"
-        results={orderedSizes}
-        child={child}
-        kdca={kdca}
-        selectedSlug={selectedSize?.item.slug ?? null}
-        recommendedSlug={recommendedSlug}
-        onSelect={onSelectSize}
-      />
 
       {/* 2. GenRank AI Recommended Brand Candidates directly below selected size */}
       <section
