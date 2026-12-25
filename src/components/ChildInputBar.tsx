@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookmarkPlus, Search, X } from 'lucide-react';
+import { BookmarkPlus, Check, Pencil } from 'lucide-react';
 import { ageMonthsToBirthDate, birthDateToAgeMonths } from '../lib/growth';
 import type { ChildProfile, GenRankCategory, Sex } from '../types';
 
@@ -9,8 +9,6 @@ interface ChildInputBarProps {
   categories: GenRankCategory[];
   activeCategorySlug: string;
   onSelectCategory: (slug: string) => void;
-  searchQuery: string;
-  onChangeSearch: (q: string) => void;
   onSaveGrowthLog: () => void;
   justSavedLog: boolean;
 }
@@ -21,18 +19,28 @@ export function ChildInputBar({
   categories,
   activeCategorySlug,
   onSelectCategory,
-  searchQuery,
-  onChangeSearch,
   onSaveGrowthLog,
   justSavedLog,
 }: ChildInputBarProps) {
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [ageInputMode, setAgeInputMode] = useState<'months' | 'birthDate'>('months');
+
+  // Local draft state for smooth editing without mid-keystroke clamping
+  const [sexDraft, setSexDraft] = useState<Sex>(child.sex);
+  const [birthDateDraft, setBirthDateDraft] = useState<string>(child.birthDate);
   const [ageDraft, setAgeDraft] = useState<string>(() => String(Math.round(child.ageMonths)));
   const [heightDraft, setHeightDraft] = useState<string>(() => String(child.heightCm));
   const [weightDraft, setWeightDraft] = useState<string>(() => String(child.weightKg));
   const [editingField, setEditingField] = useState<'age' | 'height' | 'weight' | null>(null);
 
-  // Sync local drafts when child changes externally (e.g. loading a saved growth log or birthdate change)
+  useEffect(() => {
+    setSexDraft(child.sex);
+  }, [child.sex]);
+
+  useEffect(() => {
+    setBirthDateDraft(child.birthDate);
+  }, [child.birthDate]);
+
   useEffect(() => {
     if (editingField !== 'age') setAgeDraft(String(Math.round(child.ageMonths)));
   }, [child.ageMonths, editingField]);
@@ -45,7 +53,19 @@ export function ChildInputBar({
     if (editingField !== 'weight') setWeightDraft(String(child.weightKg));
   }, [child.weightKg, editingField]);
 
-  const updateSex = (sex: Sex) => onChangeChild({ ...child, sex });
+  const handleOpenEdit = () => {
+    setSexDraft(child.sex);
+    setBirthDateDraft(child.birthDate);
+    setAgeDraft(String(Math.round(child.ageMonths)));
+    setHeightDraft(String(child.heightCm));
+    setWeightDraft(String(child.weightKg));
+    setIsExpanded(true);
+  };
+
+  const handleSexChange = (sex: Sex) => {
+    setSexDraft(sex);
+    onChangeChild({ ...child, sex });
+  };
 
   const handleAgeChange = (raw: string) => {
     setAgeDraft(raw);
@@ -54,38 +74,17 @@ export function ChildInputBar({
     if (Number.isNaN(val)) return;
     if (val >= 0 && val <= 216) {
       const rounded = Math.round(val);
-      onChangeChild({
-        ...child,
-        ageMonths: rounded,
-        birthDate: ageMonthsToBirthDate(rounded),
-      });
+      const nextBirth = ageMonthsToBirthDate(rounded);
+      setBirthDateDraft(nextBirth);
+      onChangeChild({ ...child, ageMonths: rounded, birthDate: nextBirth });
     }
   };
 
-  const commitAge = () => {
-    setEditingField(null);
-    const trimmed = ageDraft.trim();
-    if (trimmed === '' || Number.isNaN(Number(trimmed))) {
-      setAgeDraft(String(Math.round(child.ageMonths)));
-      return;
-    }
-    const clamped = Math.max(0, Math.min(216, Math.round(Number(trimmed))));
-    setAgeDraft(String(clamped));
-    onChangeChild({
-      ...child,
-      ageMonths: clamped,
-      birthDate: ageMonthsToBirthDate(clamped),
-    });
-  };
-
-  const updateBirthDate = (birthDate: string) => {
+  const handleBirthDateChange = (birthDate: string) => {
+    setBirthDateDraft(birthDate);
     const ageMonths = birthDateToAgeMonths(birthDate);
     setAgeDraft(String(Math.round(ageMonths)));
-    onChangeChild({
-      ...child,
-      birthDate,
-      ageMonths,
-    });
+    onChangeChild({ ...child, birthDate, ageMonths });
   };
 
   const handleHeightChange = (raw: string) => {
@@ -98,18 +97,6 @@ export function ChildInputBar({
     }
   };
 
-  const commitHeight = () => {
-    setEditingField(null);
-    const trimmed = heightDraft.trim();
-    if (trimmed === '' || Number.isNaN(Number(trimmed))) {
-      setHeightDraft(String(child.heightCm));
-      return;
-    }
-    const clamped = Math.max(40, Math.min(190, Math.round(Number(trimmed) * 10) / 10));
-    setHeightDraft(String(clamped));
-    onChangeChild({ ...child, heightCm: clamped });
-  };
-
   const handleWeightChange = (raw: string) => {
     setWeightDraft(raw);
     if (raw.trim() === '' || raw.endsWith('.')) return;
@@ -120,26 +107,57 @@ export function ChildInputBar({
     }
   };
 
-  const commitWeight = () => {
+  const handleApplyAndCollapse = () => {
     setEditingField(null);
-    const trimmed = weightDraft.trim();
-    if (trimmed === '' || Number.isNaN(Number(trimmed))) {
-      setWeightDraft(String(child.weightKg));
-      return;
-    }
-    const clamped = Math.max(2, Math.min(95, Math.round(Number(trimmed) * 10) / 10));
-    setWeightDraft(String(clamped));
-    onChangeChild({ ...child, weightKg: clamped });
+
+    const parsedAge = Number(ageDraft.trim());
+    const nextAge =
+      ageDraft.trim() !== '' && !Number.isNaN(parsedAge)
+        ? Math.max(0, Math.min(216, Math.round(parsedAge)))
+        : child.ageMonths;
+
+    const parsedHeight = Number(heightDraft.trim());
+    const nextHeight =
+      heightDraft.trim() !== '' && !Number.isNaN(parsedHeight)
+        ? Math.max(40, Math.min(190, Math.round(parsedHeight * 10) / 10))
+        : child.heightCm;
+
+    const parsedWeight = Number(weightDraft.trim());
+    const nextWeight =
+      weightDraft.trim() !== '' && !Number.isNaN(parsedWeight)
+        ? Math.max(2, Math.min(95, Math.round(parsedWeight * 10) / 10))
+        : child.weightKg;
+
+    const nextBirth =
+      ageInputMode === 'birthDate' ? birthDateDraft : ageMonthsToBirthDate(nextAge);
+
+    setAgeDraft(String(Math.round(nextAge)));
+    setHeightDraft(String(nextHeight));
+    setWeightDraft(String(nextWeight));
+
+    onChangeChild({
+      sex: sexDraft,
+      ageMonths: nextAge,
+      birthDate: nextBirth,
+      heightCm: nextHeight,
+      weightKg: nextWeight,
+    });
+    setIsExpanded(false);
   };
 
   return (
     <section
-      aria-label="우리 아이 성장 정보 입력"
-      className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-4 sm:p-5"
+      aria-label="우리 아이 성장 정보 요약 및 입력"
+      className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl overflow-hidden"
     >
-      {/* Category tabs: mobile horizontal scroll strip with 44px touch targets */}
-      <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E5DFD3] overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1.5 shrink-0" role="tablist" aria-label="육아용품 카테고리">
+      {/* Top compact row: Thin 1-line summary bar + category selector */}
+      <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        {/* Category tabs: always accessible in 1 tap */}
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
+          role="tablist"
+          aria-label="육아용품 카테고리"
+        >
           {categories.map((cat) => {
             const active = cat.slug === activeCategorySlug;
             return (
@@ -149,7 +167,7 @@ export function ChildInputBar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectCategory(cat.slug)}
-                className={`min-h-[44px] px-4 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[38px] px-3.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#1B4332] text-[#FFFFFF]'
                     : 'bg-[#F4EFE6] text-[#545B56] hover:text-[#1F2421]'
@@ -161,183 +179,201 @@ export function ChildInputBar({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={onSaveGrowthLog}
-          className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-3.5 text-xs font-medium text-[#1B4332] border border-[#E5DFD3] hover:bg-[#F4EFE6] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <BookmarkPlus className="w-4 h-4" strokeWidth={1.6} />
-          <span>{justSavedLog ? '기록 저장됨' : '성장 기록 저장'}</span>
-        </button>
+        {/* Thin 1-line child summary + [수정] button */}
+        <div className="flex items-center justify-between sm:justify-end gap-2.5 min-w-0">
+          <p className="text-xs sm:text-sm font-medium text-[#1F2421] tabular-nums truncate">
+            {child.sex === 'male' ? '남아' : '여아'} · {Math.round(child.ageMonths)}개월 ·{' '}
+            {child.heightCm}cm · {child.weightKg}kg
+          </p>
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            onClick={() => (isExpanded ? handleApplyAndCollapse() : handleOpenEdit())}
+            className={`inline-flex items-center gap-1 min-h-[38px] px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              isExpanded
+                ? 'bg-[#1B4332] text-[#FFFFFF] border-[#1B4332]'
+                : 'bg-[#FBF8F3] text-[#1B4332] border-[#D2C9B8] hover:bg-[#F4EFE6]'
+            }`}
+          >
+            {isExpanded ? (
+              <>
+                <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>적용</span>
+              </>
+            ) : (
+              <>
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.6} />
+                <span>수정</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Child measurements grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-4 pt-4">
-        {/* Sex segmented selector */}
-        <div className="col-span-2 sm:col-span-1 lg:col-span-2">
-          <label className="block text-xs text-[#545B56] mb-1.5">성별</label>
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4EFE6] rounded-lg">
-            <button
-              type="button"
-              onClick={() => updateSex('male')}
-              className={`min-h-[38px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
-                child.sex === 'male'
-                  ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
-                  : 'text-[#545B56] hover:text-[#1F2421]'
-              }`}
-            >
-              남아
-            </button>
-            <button
-              type="button"
-              onClick={() => updateSex('female')}
-              className={`min-h-[38px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
-                child.sex === 'female'
-                  ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
-                  : 'text-[#545B56] hover:text-[#1F2421]'
-              }`}
-            >
-              여아
-            </button>
-          </div>
-        </div>
+      {/* Smooth collapsible input form */}
+      <div
+        className={`grid transition-all duration-200 ease-out ${
+          isExpanded ? 'grid-rows-[1fr] opacity-100 border-t border-[#E5DFD3]' : 'grid-rows-[0fr] opacity-0'
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div className="p-4 sm:p-5 bg-[#FBF8F3]/60 space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-4">
+              {/* Sex */}
+              <div className="col-span-2 sm:col-span-1 lg:col-span-3">
+                <label className="block text-xs text-[#545B56] mb-1.5">성별</label>
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4EFE6] rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => handleSexChange('male')}
+                    className={`min-h-[38px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
+                      sexDraft === 'male'
+                        ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
+                        : 'text-[#545B56] hover:text-[#1F2421]'
+                    }`}
+                  >
+                    남아
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSexChange('female')}
+                    className={`min-h-[38px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
+                      sexDraft === 'female'
+                        ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
+                        : 'text-[#545B56] hover:text-[#1F2421]'
+                    }`}
+                  >
+                    여아
+                  </button>
+                </div>
+              </div>
 
-        {/* Age input: toggle months vs birthDate */}
-        <div className="col-span-2 sm:col-span-1 lg:col-span-3">
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="child-age-input" className="text-xs text-[#545B56]">
-              {ageInputMode === 'months' ? '현재 월령 (개월)' : '생년월일'}
-            </label>
-            <button
-              type="button"
-              onClick={() => setAgeInputMode(ageInputMode === 'months' ? 'birthDate' : 'months')}
-              className="text-xs text-[#1B4332] underline underline-offset-2 cursor-pointer"
-            >
-              {ageInputMode === 'months' ? '생년월일 입력' : '개월 수 입력'}
-            </button>
-          </div>
-          {ageInputMode === 'months' ? (
-            <div className="relative">
-              <input
-                id="child-age-input"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={216}
-                step={1}
-                value={ageDraft}
-                onFocus={() => setEditingField('age')}
-                onChange={(e) => handleAgeChange(e.target.value)}
-                onBlur={commitAge}
-                className="w-full min-h-[46px] px-3 pr-11 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
-                개월
-              </span>
+              {/* Age / Birthdate */}
+              <div className="col-span-2 sm:col-span-1 lg:col-span-3">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="child-age-input" className="text-xs text-[#545B56]">
+                    {ageInputMode === 'months' ? '현재 월령 (개월)' : '생년월일'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setAgeInputMode(ageInputMode === 'months' ? 'birthDate' : 'months')}
+                    className="text-xs text-[#1B4332] underline underline-offset-2 cursor-pointer"
+                  >
+                    {ageInputMode === 'months' ? '생년월일 입력' : '개월 수 입력'}
+                  </button>
+                </div>
+                {ageInputMode === 'months' ? (
+                  <div className="relative">
+                    <input
+                      id="child-age-input"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={216}
+                      step={1}
+                      value={ageDraft}
+                      onFocus={() => setEditingField('age')}
+                      onChange={(e) => handleAgeChange(e.target.value)}
+                      onBlur={() => setEditingField(null)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyAndCollapse();
+                      }}
+                      className="w-full min-h-[46px] px-3 pr-11 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
+                      개월
+                    </span>
+                  </div>
+                ) : (
+                  <input
+                    id="child-age-input"
+                    type="date"
+                    value={birthDateDraft}
+                    onChange={(e) => handleBirthDateChange(e.target.value)}
+                    className="w-full min-h-[46px] px-3 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
+                  />
+                )}
+              </div>
+
+              {/* Height */}
+              <div className="col-span-1 lg:col-span-3">
+                <label htmlFor="child-height-input" className="block text-xs text-[#545B56] mb-1.5">
+                  현재 키
+                </label>
+                <div className="relative">
+                  <input
+                    id="child-height-input"
+                    type="number"
+                    inputMode="decimal"
+                    min={40}
+                    max={190}
+                    step={0.5}
+                    value={heightDraft}
+                    onFocus={() => setEditingField('height')}
+                    onChange={(e) => handleHeightChange(e.target.value)}
+                    onBlur={() => setEditingField(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyAndCollapse();
+                    }}
+                    className="w-full min-h-[46px] px-3 pr-9 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
+                    cm
+                  </span>
+                </div>
+              </div>
+
+              {/* Weight */}
+              <div className="col-span-1 lg:col-span-3">
+                <label htmlFor="child-weight-input" className="block text-xs text-[#545B56] mb-1.5">
+                  현재 몸무게
+                </label>
+                <div className="relative">
+                  <input
+                    id="child-weight-input"
+                    type="number"
+                    inputMode="decimal"
+                    min={2}
+                    max={95}
+                    step={0.1}
+                    value={weightDraft}
+                    onFocus={() => setEditingField('weight')}
+                    onChange={(e) => handleWeightChange(e.target.value)}
+                    onBlur={() => setEditingField(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyAndCollapse();
+                    }}
+                    className="w-full min-h-[46px] px-3 pr-9 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
+                    kg
+                  </span>
+                </div>
+              </div>
             </div>
-          ) : (
-            <input
-              id="child-age-input"
-              type="date"
-              value={child.birthDate}
-              onChange={(e) => updateBirthDate(e.target.value)}
-              className="w-full min-h-[46px] px-3 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
-            />
-          )}
-        </div>
 
-        {/* Height */}
-        <div className="col-span-1 lg:col-span-2">
-          <label htmlFor="child-height-input" className="block text-xs text-[#545B56] mb-1.5">
-            현재 키
-          </label>
-          <div className="relative">
-            <input
-              id="child-height-input"
-              type="number"
-              inputMode="decimal"
-              min={40}
-              max={190}
-              step={0.5}
-              value={heightDraft}
-              onFocus={() => setEditingField('height')}
-              onChange={(e) => handleHeightChange(e.target.value)}
-              onBlur={commitHeight}
-              className="w-full min-h-[46px] px-3 pr-9 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
-            />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
-              cm
-            </span>
-          </div>
-        </div>
-
-        {/* Weight */}
-        <div className="col-span-1 lg:col-span-2">
-          <label htmlFor="child-weight-input" className="block text-xs text-[#545B56] mb-1.5">
-            현재 몸무게
-          </label>
-          <div className="relative">
-            <input
-              id="child-weight-input"
-              type="number"
-              inputMode="decimal"
-              min={2}
-              max={95}
-              step={0.1}
-              value={weightDraft}
-              onFocus={() => setEditingField('weight')}
-              onChange={(e) => handleWeightChange(e.target.value)}
-              onBlur={commitWeight}
-              className="w-full min-h-[46px] px-3 pr-9 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm font-semibold text-[#1F2421] tabular-nums"
-            />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#6E746F]">
-              kg
-            </span>
-          </div>
-        </div>
-
-        {/* Search input */}
-        <div className="col-span-2 lg:col-span-3">
-          <label htmlFor="product-search-input" className="block text-xs text-[#545B56] mb-1.5">
-            모델·브랜드 검색
-          </label>
-          <div className="relative">
-            <Search
-              className="w-4 h-4 text-[#6E746F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              strokeWidth={1.6}
-            />
-            <input
-              id="product-search-input"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => onChangeSearch(e.target.value)}
-              placeholder="예: 요요, 클라우드, 브라이택스"
-              className="w-full min-h-[46px] pl-9 pr-9 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm text-[#1F2421] placeholder:text-[#868C87]"
-            />
-            {searchQuery && (
+            {/* Action bar: Save log + Apply & collapse */}
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-[#E5DFD3]">
               <button
                 type="button"
-                aria-label="검색어 지우기"
-                onClick={() => onChangeSearch('')}
-                className="w-8 h-8 flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
+                onClick={onSaveGrowthLog}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-xs sm:text-sm font-medium text-[#1B4332] bg-[#FFFFFF] border border-[#D2C9B8] hover:bg-[#F4EFE6] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
               >
-                <X className="w-4 h-4" strokeWidth={1.6} />
+                <BookmarkPlus className="w-4 h-4" strokeWidth={1.6} />
+                <span>{justSavedLog ? '성장 기록 저장됨' : '우리 아이 성장 기록 저장'}</span>
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={handleApplyAndCollapse}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 text-sm font-semibold bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Check className="w-4 h-4" strokeWidth={2} />
+                <span>적용 / 결과 보기</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Mobile save action */}
-      <div className="sm:hidden mt-3 pt-3 border-t border-[#E5DFD3]">
-        <button
-          type="button"
-          onClick={onSaveGrowthLog}
-          className="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-sm font-medium text-[#1B4332] bg-[#F4EFE6] rounded-lg cursor-pointer"
-        >
-          <BookmarkPlus className="w-4 h-4" strokeWidth={1.6} />
-          <span>{justSavedLog ? '우리 아이 성장 기록이 저장되었습니다' : '우리 아이 성장 기록 저장'}</span>
-        </button>
       </div>
     </section>
   );

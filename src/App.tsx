@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Bookmark, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, Bookmark, RefreshCw, Search, X } from 'lucide-react';
 import kdcaFallback from '../data/kdca-growth-2017.json';
 import limitsFallback from '../data/product-limits.json';
 import snapshotFallback from '../data/genrank-snapshot.json';
@@ -202,17 +202,25 @@ export default function App() {
     });
   }, [activeCategory, allEvaluatedMap, searchQuery, sortMode]);
 
+  const allCategoryProducts = useMemo(() => {
+    if (!activeCategory) return [];
+    return activeCategory.rankings
+      .map((item) => allEvaluatedMap.get(item.slug))
+      .filter((r): r is ProductGraduationResult => r !== undefined);
+  }, [activeCategory, allEvaluatedMap]);
+
   const selectedResult = useMemo(() => {
     if (selectedSlug) {
-      const hit = categoryResults.find((r) => r.item.slug === selectedSlug);
+      const hit = categoryResults.find((r) => r.item.slug === selectedSlug)
+        ?? allCategoryProducts.find((r) => r.item.slug === selectedSlug);
       if (hit) return hit;
     }
     return (
-      categoryResults.find((r) => r.spec.specStatus === 'registered') ??
-      categoryResults[0] ??
+      allCategoryProducts.find((r) => r.spec.specStatus === 'registered') ??
+      allCategoryProducts[0] ??
       null
     );
-  }, [categoryResults, selectedSlug]);
+  }, [categoryResults, allCategoryProducts, selectedSlug]);
 
   const detailResult = detailItemSlug ? (allEvaluatedMap.get(detailItemSlug) ?? null) : null;
 
@@ -416,8 +424,8 @@ export default function App() {
           />
         ) : (
           <>
-            {/* Editorial Growth Journal Hero */}
-            <section className="space-y-2.5">
+            {/* Editorial Growth Journal Hero (compact spacing so summary + verdict + chart fit above fold) */}
+            <section className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#545B56]">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
                   <span>측정 주 {snapshot.measurementWeek}</span>
@@ -445,24 +453,18 @@ export default function App() {
                 </button>
               </div>
 
-              <h1 className="text-[clamp(1.65rem,4vw,2.65rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
+              <h1 className="text-[clamp(1.45rem,3.4vw,2.25rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
                 AI가 1위로 추천한 그 육아템, 우리 아이는 몇 달 뒤에 작아질까요?
               </h1>
-              <p className="text-sm sm:text-base text-[#545B56] max-w-2xl leading-relaxed break-keep">
-                질병관리청 2017 소아청소년 성장도표와 GenRank.com AI 추천 순위를 결합해,
-                실제 사용 가능 개월 수와 하루당 진짜 비용을 바로 계산합니다.
-              </p>
             </section>
 
-            {/* Immediate interactive input bar with pre-loaded default child */}
+            {/* Collapsible 1-line child summary bar */}
             <ChildInputBar
               child={child}
               onChangeChild={setChild}
               categories={snapshot.categories}
               activeCategorySlug={activeCategory?.slug ?? 'products-baby-strollers'}
               onSelectCategory={navigateToCategory}
-              searchQuery={searchQuery}
-              onChangeSearch={setSearchQuery}
               onSaveGrowthLog={handleSaveGrowthLog}
               justSavedLog={justSavedLog}
             />
@@ -480,8 +482,12 @@ export default function App() {
             ) : loading ? (
               <LoadingSkeleton />
             ) : activeCategory ? (
-              <div className="space-y-6">
-                <GraduationVerdictBanner result={selectedResult} />
+              <div className="space-y-5">
+                <GraduationVerdictBanner
+                  result={selectedResult}
+                  productOptions={allCategoryProducts}
+                  onSelectProduct={setSelectedSlug}
+                />
 
                 <GrowthCurveChart
                   kdca={kdca}
@@ -491,10 +497,39 @@ export default function App() {
 
                 <InsightBanner
                   category={activeCategory}
-                  results={categoryResults}
+                  results={allCategoryProducts}
                   measurementWeek={snapshot.measurementWeek}
                   onJumpToBetterValue={handleJumpToBetterValue}
                 />
+
+                {/* Standalone search bar placed directly above product list */}
+                <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-3 sm:p-4">
+                  <div className="relative">
+                    <Search
+                      className="w-4 h-4 text-[#6E746F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.6}
+                    />
+                    <input
+                      id="product-search-input"
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="모델·브랜드 검색 (예: 요요, 클라우드, 브라이택스)"
+                      aria-label="모델 또는 브랜드 검색"
+                      className="w-full min-h-[44px] pl-9 pr-10 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm text-[#1F2421] placeholder:text-[#868C87]"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        aria-label="검색어 지우기"
+                        onClick={() => setSearchQuery('')}
+                        className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
+                      >
+                        <X className="w-4 h-4" strokeWidth={1.6} />
+                      </button>
+                    )}
+                  </div>
+                </div>
 
                 {categoryResults.length === 0 ? (
                   <EmptySearchState query={searchQuery} onReset={() => setSearchQuery('')} />

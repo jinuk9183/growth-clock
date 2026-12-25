@@ -4,9 +4,15 @@ import type { ProductGraduationResult } from '../types';
 
 interface GraduationVerdictBannerProps {
   result: ProductGraduationResult | null;
+  productOptions: ProductGraduationResult[];
+  onSelectProduct: (slug: string) => void;
 }
 
-export function GraduationVerdictBanner({ result }: GraduationVerdictBannerProps) {
+export function GraduationVerdictBanner({
+  result,
+  productOptions,
+  onSelectProduct,
+}: GraduationVerdictBannerProps) {
   if (!result) return null;
 
   const isRegistered = result.spec.specStatus === 'registered';
@@ -48,11 +54,34 @@ export function GraduationVerdictBanner({ result }: GraduationVerdictBannerProps
     <section
       id="graduation-verdict-anchor"
       aria-label="선택 제품 한눈에 보기 졸업 결론"
-      className={`scroll-mt-16 rounded-xl border ${borderColor} ${bgColor} px-4 py-4 sm:px-6 sm:py-5`}
+      className={`scroll-mt-16 rounded-xl border ${borderColor} ${bgColor} px-4 py-3.5 sm:px-6 sm:py-4`}
     >
-      <p className="text-xs font-medium text-[#545B56] mb-1">
-        현재 선택 제품 졸업 결론
-      </p>
+      {/* Top row: Quick product selector + label */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
+        <p className="text-xs font-medium text-[#545B56]">
+          선택 제품 졸업 결론
+        </p>
+
+        {productOptions.length > 0 && (
+          <div className="flex items-center gap-2 min-w-0">
+            <label htmlFor="quick-product-select" className="text-xs text-[#545B56] whitespace-nowrap shrink-0">
+              제품 선택
+            </label>
+            <select
+              id="quick-product-select"
+              value={result.item.slug}
+              onChange={(e) => onSelectProduct(e.target.value)}
+              className="min-h-[38px] max-w-full sm:max-w-[280px] px-2.5 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-xs sm:text-sm font-medium text-[#1F2421] truncate cursor-pointer"
+            >
+              {productOptions.map((opt) => (
+                <option key={opt.item.slug} value={opt.item.slug}>
+                  {opt.spec.name} (AI #{opt.item.rank})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
 
       <h2
         className={`text-lg sm:text-2xl font-bold tracking-tight leading-snug break-keep tabular-nums ${headlineColor}`}
@@ -60,7 +89,7 @@ export function GraduationVerdictBanner({ result }: GraduationVerdictBannerProps
         {verdictLine}
       </h2>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium tabular-nums">
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium tabular-nums">
         <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
           종료 사유: {result.limitingDetail}
         </span>
