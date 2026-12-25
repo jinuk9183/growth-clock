@@ -283,7 +283,9 @@ export function evaluateProductGraduation(
   else if (remainingMonths <= 6) status = 'soon';
 
   const dailyCostKrw =
-    remainingMonths > 0.5 ? Math.round(spec.priceKrw / (remainingMonths * 30.4375)) : null;
+    spec.priceKrw > 0 && remainingMonths > 0.5
+      ? Math.round(spec.priceKrw / (remainingMonths * 30.4375))
+      : null;
 
   return {
     item,
@@ -324,7 +326,7 @@ export function rankProductsWithReversal(results: ProductGraduationResult[]): Pr
   return results.map((r) => {
     const valueRank = costRankMap.get(r.item.slug) ?? null;
     const durationRank = durationRankMap.get(r.item.slug) ?? null;
-    const rankDelta = valueRank !== null ? r.item.rank - valueRank : null;
+    const rankDelta = valueRank !== null && r.item.rank !== null ? r.item.rank - valueRank : null;
     return {
       ...r,
       valueRank,

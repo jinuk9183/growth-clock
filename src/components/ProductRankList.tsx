@@ -112,7 +112,7 @@ export function ProductRankList({
                       {idx + 1}위
                     </div>
                     <div className="mt-1 text-[11px] text-[#545B56] whitespace-nowrap">
-                      AI #{result.item.rank}
+                      {result.item.rank !== null ? `AI #${result.item.rank}` : 'AI 미집계'}
                     </div>
                     {sortMode !== 'aiRank' && result.rankDelta !== null && result.rankDelta !== 0 && (
                       <div
@@ -143,16 +143,18 @@ export function ProductRankList({
                       <h3 className="text-base font-semibold text-[#1F2421] break-keep">
                         {result.spec.name}
                       </h3>
-                      <a
-                        href={result.item.genrankUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-0.5 text-xs text-[#1B4332] hover:underline whitespace-nowrap"
-                      >
-                        <span>GenRank #{result.item.rank}</span>
-                        <ArrowUpRight className="w-3 h-3" strokeWidth={1.6} />
-                      </a>
+                      {result.item.rank !== null && (
+                        <a
+                          href={result.item.genrankUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-0.5 text-xs text-[#1B4332] hover:underline whitespace-nowrap"
+                        >
+                          <span>GenRank #{result.item.rank}</span>
+                          <ArrowUpRight className="w-3 h-3" strokeWidth={1.6} />
+                        </a>
+                      )}
                     </div>
 
                     <p className="mt-1 text-xs text-[#545B56] tabular-nums">

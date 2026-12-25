@@ -43,15 +43,19 @@ export function ProductDetailView({
           <span aria-hidden="true">·</span>
           <span>{result.spec.subType}</span>
           <span aria-hidden="true">·</span>
-          <a
-            href={result.item.genrankUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 text-[#1B4332] hover:underline"
-          >
-            <span>GenRank AI #{result.item.rank}</span>
-            <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
-          </a>
+          {result.item.rank !== null ? (
+            <a
+              href={result.item.genrankUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 text-[#1B4332] hover:underline"
+            >
+              <span>GenRank AI #{result.item.rank}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+            </a>
+          ) : (
+            <span className="text-[#6E746F]">AI 미집계 · 공식 스펙 비교</span>
+          )}
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-bold text-[#1F2421] tracking-tight break-keep">
@@ -78,7 +82,7 @@ export function ProductDetailView({
           <div>
             <dt className="text-xs text-[#6E746F]">참고가 (KRW)</dt>
             <dd className="text-xl font-bold text-[#1F2421] mt-0.5">
-              {formatKrw(result.spec.priceKrw)}
+              {result.spec.priceKrw > 0 ? formatKrw(result.spec.priceKrw) : '표준 호수 기준'}
             </dd>
           </div>
           <div>
@@ -156,7 +160,8 @@ export function ProductDetailView({
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-[#1F2421]">{alt.spec.name}</div>
                   <div className="text-xs text-[#545B56] tabular-nums">
-                    AI #{alt.item.rank} · 남은 기간 {alt.remainingMonths?.toFixed(1)}개월 · 하루{' '}
+                    {alt.item.rank !== null ? `AI #${alt.item.rank}` : 'AI 미집계'} · 남은 기간{' '}
+                    {alt.remainingMonths?.toFixed(1)}개월 · 하루{' '}
                     {alt.dailyCostKrw ? formatKrw(alt.dailyCostKrw) : '—'}
                   </div>
                 </div>

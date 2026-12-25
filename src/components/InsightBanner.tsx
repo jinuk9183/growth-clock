@@ -20,7 +20,7 @@ export function InsightBanner({
   );
   const topAi = results.find((r) => r.item.rank === 1);
   const shortestTop3 = [...registered]
-    .filter((r) => r.item.rank <= 3)
+    .filter((r) => r.item.rank !== null && r.item.rank <= 3)
     .sort((a, b) => (a.remainingMonths ?? 999) - (b.remainingMonths ?? 999))[0];
   const bestDailyCost = [...registered].sort(
     (a, b) => (a.dailyCostKrw ?? Infinity) - (b.dailyCostKrw ?? Infinity)
@@ -66,7 +66,10 @@ export function InsightBanner({
                 </strong>
                 {shortestTop3.dailyCostKrw ? ` (하루 ${formatKrw(shortestTop3.dailyCostKrw)})` : ''}입니다.
                 반면 <strong className="font-semibold">{bestDailyCost.spec.name}</strong>
-                (AI #{bestDailyCost.item.rank})는{' '}
+                {bestDailyCost.item.rank !== null
+                  ? `(AI #${bestDailyCost.item.rank})`
+                  : '(공식 스펙 비교)'}
+                는{' '}
                 <strong className="font-semibold text-[#2D6A4F] tabular-nums">
                   하루 {formatKrw(bestDailyCost.dailyCostKrw ?? 0)}
                 </strong>

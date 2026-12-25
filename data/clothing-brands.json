@@ -1,0 +1,72 @@
+{
+  "updatedAt": "2026-12-24",
+  "standardNote": "한국 KS 아동복 치수 기준(KS K 0051) 및 국내 제조사 통용 표기(호칭 신장 ±5cm)를 기준으로 표준 호수(80·90·100·110·120·130·140호)를 계산합니다. 브랜드별 핏 성향은 단일 고정 공식 표기가 확인되는 경우만 기재하며, 시즌·품목별로 다른 브랜드는 '실측 미등록'으로 정직하게 표시합니다.",
+  "brands": {
+    "bluedog-size-100": {
+      "slug": "bluedog-size-100",
+      "brandName": "블루독 베이비",
+      "brandEn": "Bluedog Baby",
+      "categoryLabel": "유아·토들러 의류",
+      "fitStatus": "unregistered",
+      "fitLabel": "실측 미등록",
+      "fitNote": "단일 공식 통합 사이즈표 미확인 — 시즌·품목별 실측이 달라 구매처 상세 실측표 확인이 필요합니다.",
+      "officialSizeUrl": null,
+      "officialSizeLabel": null
+    },
+    "minkmu-size-90": {
+      "slug": "minkmu-size-90",
+      "brandName": "밍크뮤",
+      "brandEn": "Minkmui",
+      "categoryLabel": "신생아·유아 내의/의류",
+      "fitStatus": "unregistered",
+      "fitLabel": "실측 미등록",
+      "fitNote": "단일 공식 통합 사이즈표 미확인 — 라인·시즌별 원단 신축과 실측이 달라 상세 실측표 확인이 필요합니다.",
+      "officialSizeUrl": null,
+      "officialSizeLabel": null
+    },
+    "topten-kids-100": {
+      "slug": "topten-kids-100",
+      "brandName": "탑텐 키즈",
+      "brandEn": "Topten Kids",
+      "categoryLabel": "데일리 키즈 의류",
+      "fitStatus": "unregistered",
+      "fitLabel": "실측 미등록",
+      "fitNote": "공식몰은 개별 상품 페이지마다 실측 치수를 제공합니다. 전 품목 공통 핏 성향은 단정하지 않고 실측 미등록으로 표기합니다.",
+      "officialSizeUrl": "https://www.toptenmall.com/",
+      "officialSizeLabel": "탑텐몰 키즈관"
+    },
+    "newbalance-kids-110": {
+      "slug": "newbalance-kids-110",
+      "brandName": "뉴발란스 키즈",
+      "brandEn": "New Balance Kids",
+      "categoryLabel": "스포츠·아우터",
+      "fitStatus": "unregistered",
+      "fitLabel": "실측 미등록",
+      "fitNote": "공식 스토어 상품별 사이즈 가이드를 제공합니다. 아우터·실내복 간 핏 편차가 커 단일 성향은 실측 미등록으로 표기합니다.",
+      "officialSizeUrl": "https://www.nbkorea.com/",
+      "officialSizeLabel": "뉴발란스 코리아 공식몰"
+    },
+    "northface-kids-120": {
+      "slug": "northface-kids-120",
+      "brandName": "노스페이스 키즈",
+      "brandEn": "The North Face Kids",
+      "categoryLabel": "아웃도어·아우터",
+      "fitStatus": "unregistered",
+      "fitLabel": "실측 미등록",
+      "fitNote": "공식 스토어 상품 상세 하단에서 사이즈 정보를 제공합니다. 두께·레이어링 기준이 품목마다 달라 실측 미등록으로 표기합니다.",
+      "officialSizeUrl": "https://www.thenorthfacekorea.co.kr/",
+      "officialSizeLabel": "노스페이스 코리아 공식몰"
+    },
+    "zara-kids-atelier": {
+      "slug": "zara-kids-atelier",
+      "brandName": "자라 키즈",
+      "brandEn": "Zara Kids",
+      "categoryLabel": "수입 키즈 의류",
+      "fitStatus": "unregistered",
+      "fitLabel": "실측 미등록",
+      "fitNote": "공식 스토어에서 상품별 신체 치수 가이드를 제공하나, 유럽 표기·시즌별 핏 차이가 커 단일 성향은 실측 미등록으로 표기합니다.",
+      "officialSizeUrl": "https://www.zara.com/kr/",
+      "officialSizeLabel": "ZARA 대한민국 공식몰"
+    }
+  }
+}

@@ -3,7 +3,9 @@ import { ArrowUpRight, Bookmark, RefreshCw, Search, X } from 'lucide-react';
 import kdcaFallback from '../data/kdca-growth-2017.json';
 import limitsFallback from '../data/product-limits.json';
 import snapshotFallback from '../data/genrank-snapshot.json';
+import clothingBrandsFallback from '../data/clothing-brands.json';
 import { ChildInputBar } from './components/ChildInputBar';
+import { ClothingSizeView } from './components/ClothingSizeView';
 import { CompareAndLogDrawer } from './components/CompareAndLogDrawer';
 import { GenRankInsightsPanel } from './components/GenRankInsightsPanel';
 import { GraduationVerdictBanner } from './components/GraduationVerdictBanner';
@@ -29,6 +31,7 @@ import {
 } from './lib/storage';
 import type {
   ChildProfile,
+  ClothingBrandsDataset,
   GenRankSnapshot,
   GrowthLogEntry,
   KdcaGrowthDataset,
@@ -44,6 +47,11 @@ const DEFAULT_CHILD: ChildProfile = {
   weightKg: 10.6,
 };
 
+function extractClothingSizeNum(slug: string): number {
+  const m = slug.match(/kids-size-(\d+)/);
+  return m ? Number(m[1]) : 999;
+}
+
 function parseInitialRoute(): { categorySlug: string; itemSlug: string | null } {
   const pathname = window.location.pathname;
   const catMatch = pathname.match(/^\/c\/([a-z0-9-]+)\/?$/i);
@@ -56,6 +64,7 @@ function parseInitialRoute(): { categorySlug: string; itemSlug: string | null } 
 export default function App() {
   const kdca = kdcaFallback as KdcaGrowthDataset;
   const limitsData = limitsFallback as ProductLimitsDataset;
+  const clothingBrands = clothingBrandsFallback as ClothingBrandsDataset;
 
   const initialRoute = useMemo(() => parseInitialRoute(), []);
 
@@ -155,41 +164,100 @@ export default function App() {
     );
   }, [snapshot.categories, activeCategorySlug]);
 
-  // Evaluate all products across all categories (for compare drawer & item detail)
+  // Evaluate all products across all categories (merge GenRank rankings + non-ranked product-limits entries)
   const allEvaluatedMap = useMemo(() => {
     const map = new Map<string, ProductGraduationResult>();
+    const allSpecs = Object.values(limitsData.products);
     for (const cat of snapshot.categories) {
-      const rawResults = cat.rankings
+      const rankingBySlug = new Map(cat.rankings.map((item) => [item.slug, item]));
+      const mergedItems = cat.rankings
         .map((item) => {
           const spec = limitsData.products[item.slug];
           if (!spec) return null;
           return evaluateProductGraduation(item, spec, child, kdca);
         })
         .filter((r): r is ProductGraduationResult => r !== null);
-      const ranked = rankProductsWithReversal(rawResults);
+
+      // Include catalog models in this category not present in GenRank snapshot rankings
+      for (const spec of allSpecs) {
+        if (spec.categoryKey !== cat.slug || rankingBySlug.has(spec.slug)) continue;
+        mergedItems.push(
+          evaluateProductGraduation(
+            {
+              rank: null,
+              slug: spec.slug,
+              name: spec.name,
+              brand: spec.brand,
+              aiScore: 0,
+              mentionShare: 0,
+              prevRank: null,
+              genrankUrl: cat.genrankUrl,
+            },
+            spec,
+            child,
+            kdca
+          )
+        );
+      }
+
+      const ranked = rankProductsWithReversal(mergedItems);
       for (const r of ranked) map.set(r.item.slug, r);
     }
     return map;
   }, [snapshot.categories, limitsData.products, child, kdca]);
 
+  const allCategoryProducts = useMemo(() => {
+    if (!activeCategory) return [];
+    const list: ProductGraduationResult[] = [];
+    for (const r of allEvaluatedMap.values()) {
+      if (r.spec.categoryKey === activeCategory.slug) {
+        list.push(r);
+      }
+    }
+    if (activeCategory.slug === 'products-baby-clothing') {
+      return list.sort((a, b) => extractClothingSizeNum(a.item.slug) - extractClothingSizeNum(b.item.slug));
+    }
+    return list.sort((a, b) => {
+      const ar = a.item.rank ?? 9999;
+      const br = b.item.rank ?? 9999;
+      if (ar !== br) return ar - br;
+      return a.spec.name.localeCompare(b.spec.name, 'ko');
+    });
+  }, [activeCategory, allEvaluatedMap]);
+
+  const recommendedClothingSlug = useMemo(() => {
+    if (activeCategory?.slug !== 'products-baby-clothing' || allCategoryProducts.length === 0) {
+      return null;
+    }
+    const comfy = allCategoryProducts.find(
+      (r) => r.remainingMonths !== null && r.remainingMonths >= 6
+    );
+    if (comfy) return comfy.item.slug;
+    const active = allCategoryProducts.find(
+      (r) => r.remainingMonths !== null && r.remainingMonths > 0
+    );
+    return active?.item.slug ?? allCategoryProducts[allCategoryProducts.length - 1].item.slug;
+  }, [activeCategory, allCategoryProducts]);
+
   const categoryResults = useMemo(() => {
     if (!activeCategory) return [];
-    const list = activeCategory.rankings
-      .map((item) => allEvaluatedMap.get(item.slug))
-      .filter((r): r is ProductGraduationResult => r !== undefined);
-
     const q = searchQuery.trim().toLowerCase();
     const filtered = q
-      ? list.filter(
+      ? allCategoryProducts.filter(
           (r) =>
             r.spec.name.toLowerCase().includes(q) ||
             r.spec.brand.toLowerCase().includes(q) ||
             r.spec.subType.toLowerCase().includes(q)
         )
-      : list;
+      : allCategoryProducts;
 
     return [...filtered].sort((a, b) => {
-      if (sortMode === 'aiRank') return a.item.rank - b.item.rank;
+      if (sortMode === 'aiRank') {
+        const ar = a.item.rank ?? 9999;
+        const br = b.item.rank ?? 9999;
+        if (ar !== br) return ar - br;
+        return (a.dailyCostKrw ?? 19999999) - (b.dailyCostKrw ?? 19999999);
+      }
       if (sortMode === 'remainingMonths') {
         const av = a.remainingMonths ?? -999;
         const bv = b.remainingMonths ?? -999;
@@ -200,14 +268,7 @@ export default function App() {
       const bScore = b.dailyCostKrw !== null ? b.dailyCostKrw : b.status === 'expired' ? 9999999 : 19999999;
       return aScore - bScore;
     });
-  }, [activeCategory, allEvaluatedMap, searchQuery, sortMode]);
-
-  const allCategoryProducts = useMemo(() => {
-    if (!activeCategory) return [];
-    return activeCategory.rankings
-      .map((item) => allEvaluatedMap.get(item.slug))
-      .filter((r): r is ProductGraduationResult => r !== undefined);
-  }, [activeCategory, allEvaluatedMap]);
+  }, [activeCategory, allCategoryProducts, searchQuery, sortMode]);
 
   const selectedResult = useMemo(() => {
     if (selectedSlug) {
@@ -215,12 +276,16 @@ export default function App() {
         ?? allCategoryProducts.find((r) => r.item.slug === selectedSlug);
       if (hit) return hit;
     }
+    if (activeCategory?.slug === 'products-baby-clothing' && recommendedClothingSlug) {
+      const rec = allCategoryProducts.find((r) => r.item.slug === recommendedClothingSlug);
+      if (rec) return rec;
+    }
     return (
       allCategoryProducts.find((r) => r.spec.specStatus === 'registered') ??
       allCategoryProducts[0] ??
       null
     );
-  }, [categoryResults, allCategoryProducts, selectedSlug]);
+  }, [activeCategory, categoryResults, allCategoryProducts, selectedSlug, recommendedClothingSlug]);
 
   const detailResult = detailItemSlug ? (allEvaluatedMap.get(detailItemSlug) ?? null) : null;
 
@@ -340,20 +405,21 @@ export default function App() {
 
   const detailAlternatives = useMemo(() => {
     if (!detailResult) return [];
-    const cat = snapshot.categories.find((c) => c.slug === detailResult.spec.categoryKey);
-    if (!cat) return [];
-    return cat.rankings
-      .map((item) => allEvaluatedMap.get(item.slug))
-      .filter(
-        (r): r is ProductGraduationResult =>
-          r !== undefined &&
-          r.item.slug !== detailResult.item.slug &&
-          r.remainingMonths !== null &&
-          r.remainingMonths > (detailResult.remainingMonths ?? 0)
-      )
+    const list: ProductGraduationResult[] = [];
+    for (const r of allEvaluatedMap.values()) {
+      if (
+        r.spec.categoryKey === detailResult.spec.categoryKey &&
+        r.item.slug !== detailResult.item.slug &&
+        r.remainingMonths !== null &&
+        r.remainingMonths > (detailResult.remainingMonths ?? 0)
+      ) {
+        list.push(r);
+      }
+    }
+    return list
       .sort((a, b) => (b.remainingMonths ?? 0) - (a.remainingMonths ?? 0))
       .slice(0, 3);
-  }, [detailResult, snapshot.categories, allEvaluatedMap]);
+  }, [detailResult, allEvaluatedMap]);
 
   return (
     <div className="min-h-screen bg-[#FBF8F3] text-[#1F2421] flex flex-col">
@@ -495,57 +561,74 @@ export default function App() {
                   selectedResult={selectedResult}
                 />
 
-                <InsightBanner
-                  category={activeCategory}
-                  results={allCategoryProducts}
-                  measurementWeek={snapshot.measurementWeek}
-                  onJumpToBetterValue={handleJumpToBetterValue}
-                />
-
-                {/* Standalone search bar placed directly above product list */}
-                <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-3 sm:p-4">
-                  <div className="relative">
-                    <Search
-                      className="w-4 h-4 text-[#6E746F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      strokeWidth={1.6}
-                    />
-                    <input
-                      id="product-search-input"
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="모델·브랜드 검색 (예: 요요, 클라우드, 브라이택스)"
-                      aria-label="모델 또는 브랜드 검색"
-                      className="w-full min-h-[44px] pl-9 pr-10 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm text-[#1F2421] placeholder:text-[#868C87]"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        aria-label="검색어 지우기"
-                        onClick={() => setSearchQuery('')}
-                        className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
-                      >
-                        <X className="w-4 h-4" strokeWidth={1.6} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {categoryResults.length === 0 ? (
-                  <EmptySearchState query={searchQuery} onReset={() => setSearchQuery('')} />
-                ) : (
-                  <ProductRankList
-                    results={categoryResults}
-                    sortMode={sortMode}
-                    onChangeSort={setSortMode}
+                {activeCategory.slug === 'products-baby-clothing' ? (
+                  <ClothingSizeView
+                    category={activeCategory}
+                    sizeResults={allCategoryProducts}
+                    recommendedSlug={recommendedClothingSlug}
                     selectedSlug={selectedResult?.item.slug ?? null}
-                    onSelectProduct={handleSelectProductAndScroll}
-                    compareSlugs={compareSlugs}
-                    onToggleCompare={toggleCompare}
+                    onSelectSize={handleSelectProductAndScroll}
                     onDownloadIcs={handleDownloadIcs}
-                    onShowAlternatives={handleShowAlternatives}
-                    onOpenDetail={navigateToDetail}
+                    child={child}
+                    clothingBrands={clothingBrands}
+                    measurementWeek={snapshot.measurementWeek}
+                    engines={snapshot.engines}
                   />
+                ) : (
+                  <>
+                    <InsightBanner
+                      category={activeCategory}
+                      results={allCategoryProducts}
+                      measurementWeek={snapshot.measurementWeek}
+                      onJumpToBetterValue={handleJumpToBetterValue}
+                    />
+
+                    {/* Standalone search bar placed directly above product list */}
+                    <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-3 sm:p-4">
+                      <div className="relative">
+                        <Search
+                          className="w-4 h-4 text-[#6E746F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                          strokeWidth={1.6}
+                        />
+                        <input
+                          id="product-search-input"
+                          type="search"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="모델·브랜드 검색 (예: 요요, 클라우드, 브라이택스)"
+                          aria-label="모델 또는 브랜드 검색"
+                          className="w-full min-h-[44px] pl-9 pr-10 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm text-[#1F2421] placeholder:text-[#868C87]"
+                        />
+                        {searchQuery && (
+                          <button
+                            type="button"
+                            aria-label="검색어 지우기"
+                            onClick={() => setSearchQuery('')}
+                            className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
+                          >
+                            <X className="w-4 h-4" strokeWidth={1.6} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {categoryResults.length === 0 ? (
+                      <EmptySearchState query={searchQuery} onReset={() => setSearchQuery('')} />
+                    ) : (
+                      <ProductRankList
+                        results={categoryResults}
+                        sortMode={sortMode}
+                        onChangeSort={setSortMode}
+                        selectedSlug={selectedResult?.item.slug ?? null}
+                        onSelectProduct={handleSelectProductAndScroll}
+                        compareSlugs={compareSlugs}
+                        onToggleCompare={toggleCompare}
+                        onDownloadIcs={handleDownloadIcs}
+                        onShowAlternatives={handleShowAlternatives}
+                        onOpenDetail={navigateToDetail}
+                      />
+                    )}
+                  </>
                 )}
 
                 <GenRankInsightsPanel

@@ -44,10 +44,12 @@ export function GraduationVerdictBanner({
       ? 'bg-[#FAF0EC]'
       : 'bg-[#EBF3EE]';
 
+  const isClothingSize = result.spec.categoryKey === 'products-baby-clothing';
+
   const verdictLine = !isRegistered
     ? `${result.spec.name} · 공식 한도 미등록`
     : isExpired
-      ? `${result.spec.name} · 이미 사용 한도 초과`
+      ? `${result.spec.name} · ${isClothingSize ? '이미 졸업 (윗 호수 권장)' : '이미 사용 한도 초과'}`
       : `${result.spec.name} · ${dateText ?? '확인 중'} (딱 ${result.remainingMonths?.toFixed(1)}개월 남음)`;
 
   return (
@@ -59,13 +61,13 @@ export function GraduationVerdictBanner({
       {/* Top row: Quick product selector + label */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
         <p className="text-xs font-medium text-[#545B56]">
-          선택 제품 졸업 결론
+          {isClothingSize ? '선택 표준 호수 졸업 결론' : '선택 제품 졸업 결론'}
         </p>
 
         {productOptions.length > 0 && (
           <div className="flex items-center gap-2 min-w-0">
             <label htmlFor="quick-product-select" className="text-xs text-[#545B56] whitespace-nowrap shrink-0">
-              제품 선택
+              {isClothingSize ? '표준 호수' : '제품 선택'}
             </label>
             <select
               id="quick-product-select"
@@ -75,7 +77,11 @@ export function GraduationVerdictBanner({
             >
               {productOptions.map((opt) => (
                 <option key={opt.item.slug} value={opt.item.slug}>
-                  {opt.spec.name} (AI #{opt.item.rank})
+                  {isClothingSize
+                    ? opt.spec.name
+                    : opt.item.rank !== null
+                      ? `${opt.spec.name} (AI #${opt.item.rank})`
+                      : `${opt.spec.name} (공식 스펙 비교)`}
                 </option>
               ))}
             </select>
@@ -94,21 +100,40 @@ export function GraduationVerdictBanner({
           종료 사유: {result.limitingDetail}
         </span>
 
-        <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
-          {result.dailyCostKrw !== null
-            ? `하루 ${formatKrw(result.dailyCostKrw)}`
-            : '하루 비용 산출 불가'}
-        </span>
+        {isClothingSize ? (
+          <>
+            <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
+              기준: KS K 0051 (신장 ±5cm · 체중 참고)
+            </span>
+            <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332]">
+              아래 GenRank 추천 브랜드 참고
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
+              {result.dailyCostKrw !== null
+                ? `하루 ${formatKrw(result.dailyCostKrw)}`
+                : '하루 비용 산출 불가'}
+            </span>
 
-        <a
-          href={result.item.genrankUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332] hover:underline"
-        >
-          <span>AI #{result.item.rank}</span>
-          <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
-        </a>
+            {result.item.rank !== null ? (
+              <a
+                href={result.item.genrankUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332] hover:underline"
+              >
+                <span>AI #{result.item.rank}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+              </a>
+            ) : (
+              <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#6E746F]">
+                AI 미집계 · 공식 스펙 비교
+              </span>
+            )}
+          </>
+        )}
       </div>
     </section>
   );

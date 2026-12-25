@@ -100,7 +100,7 @@ export function CompareAndLogDrawer({
                         <td className="p-3">
                           <div className="font-semibold text-[#1F2421]">{res.spec.name}</div>
                           <div className="text-[11px] text-[#6E746F]">
-                            AI #{res.item.rank} ·{' '}
+                            {res.item.rank !== null ? `AI #${res.item.rank}` : 'AI 미집계'} ·{' '}
                             {res.graduationDate && res.remainingMonths && res.remainingMonths > 0
                               ? `졸업 ${formatShortDate(res.graduationDate)}`
                               : res.spec.specStatus === 'unregistered'

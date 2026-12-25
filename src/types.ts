@@ -49,13 +49,13 @@ export interface ProductLimitsDataset {
 }
 
 export interface GenRankItem {
-  rank: number;
+  rank: number | null;
   slug: string;
   name: string;
   brand: string;
   aiScore: number;
   mentionShare: number;
-  prevRank: number;
+  prevRank: number | null;
   genrankUrl: string;
 }
 
@@ -150,3 +150,22 @@ export interface GrowthLogEntry {
   weightPercentile: number;
   memo: string;
 }
+
+export interface ClothingBrandMeta {
+  slug: string;
+  brandName: string;
+  brandEn: string;
+  categoryLabel: string;
+  fitStatus: 'registered' | 'unregistered';
+  fitLabel: string;
+  fitNote: string;
+  officialSizeUrl: string | null;
+  officialSizeLabel: string | null;
+}
+
+export interface ClothingBrandsDataset {
+  updatedAt: string;
+  standardNote: string;
+  brands: Record<string, ClothingBrandMeta>;
+}
+
