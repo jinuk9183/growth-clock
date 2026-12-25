@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #FBF8F3;
+  --surface: #FFFFFF;
+  --surface-muted: #F4EFE6;
+  --line: #E5DFD3;
+  --line-strong: #D2C9B8;
+  --ink: #1F2421;
+  --ink-muted: #545B56;
+  --ink-subtle: #6E746F;
+  --forest: #1B4332;
+  --forest-hover: #143326;
+  --safe: #2D6A4F;
+  --safe-soft: #EBF3EE;
+  --warn: #C85A32;
+  --warn-soft: #FAF0EC;
+  --expired: #9B2C2C;
+  --expired-soft: #F8ECEC;
+  --ruler-tick: #C9BFA9;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+      'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    margin: 0;
+    overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Subtle focus ring tuned to deep forest */
+  :focus-visible {
+    outline: 2px solid var(--forest);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Warm pediatric ruler background strip along header/sections */
+.ruler-edge-bottom {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--ruler-tick) 0,
+    var(--ruler-tick) 1px,
+    transparent 1px,
+    transparent 8px
+  ),
+  repeating-linear-gradient(
+    to right,
+    var(--line-strong) 0,
+    var(--line-strong) 1px,
+    transparent 1px,
+    transparent 40px
+  );
+  background-size: 100% 5px, 100% 10px;
+  background-position: bottom left, bottom left;
+  background-repeat: no-repeat;
+}
+
+/* Graph-paper faint rule for pediatric journal growth chart canvas */
+.chart-paper-grid {
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(to right, rgba(229, 223, 211, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(229, 223, 211, 0.35) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Hide scrollbars cleanly on horizontal mobile chip strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

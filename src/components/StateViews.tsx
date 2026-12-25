@@ -1,0 +1,96 @@
+import { AlertCircle, RefreshCw, SearchX } from 'lucide-react';
+
+export function LoadingSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="데이터를 불러오는 중입니다">
+      <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-5 space-y-3">
+        <div className="h-4 w-40 bg-[#EFEAE0] rounded" />
+        <div className="h-6 w-72 bg-[#EFEAE0] rounded" />
+        <div className="h-52 w-full bg-[#F4EFE6] rounded-lg" />
+      </div>
+      <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl divide-y divide-[#EFEAE0]">
+        {[1, 2, 3, 4].map((n) => (
+          <div key={n} className="p-5 flex items-center justify-between gap-4">
+            <div className="space-y-2 flex-1">
+              <div className="h-3 w-32 bg-[#EFEAE0] rounded" />
+              <div className="h-5 w-52 bg-[#EFEAE0] rounded" />
+              <div className="h-2 w-64 bg-[#F4EFE6] rounded" />
+            </div>
+            <div className="space-y-2 w-28">
+              <div className="h-5 w-20 bg-[#EFEAE0] rounded ml-auto" />
+              <div className="h-4 w-16 bg-[#F4EFE6] rounded ml-auto" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface EmptySearchStateProps {
+  query: string;
+  onReset: () => void;
+}
+
+export function EmptySearchState({ query, onReset }: EmptySearchStateProps) {
+  return (
+    <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-8 text-center">
+      <div className="w-11 h-11 mx-auto rounded-full bg-[#F4EFE6] flex items-center justify-center text-[#545B56] mb-3">
+        <SearchX className="w-5 h-5" strokeWidth={1.6} />
+      </div>
+      <h3 className="text-base font-semibold text-[#1F2421]">
+        “{query}” 검색 결과가 없습니다
+      </h3>
+      <p className="mt-1.5 text-sm text-[#545B56]">
+        모델명 또는 브랜드 철자를 확인하거나 다른 카테고리 탭에서 찾아보세요.
+      </p>
+      <button
+        type="button"
+        onClick={onReset}
+        className="mt-4 min-h-[44px] px-4 text-sm font-medium bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg transition-colors cursor-pointer"
+      >
+        검색어 초기화
+      </button>
+    </div>
+  );
+}
+
+interface ApiErrorStateProps {
+  message: string;
+  onRetry: () => void;
+  onUseSnapshot: () => void;
+}
+
+export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorStateProps) {
+  return (
+    <div
+      role="alert"
+      className="bg-[#F8ECEC] border border-[#E4C2C2] rounded-xl p-6 sm:p-8 text-center"
+    >
+      <div className="w-11 h-11 mx-auto rounded-full bg-[#FFFFFF] flex items-center justify-center text-[#9B2C2C] mb-3">
+        <AlertCircle className="w-5 h-5" strokeWidth={1.6} />
+      </div>
+      <h3 className="text-base font-semibold text-[#9B2C2C]">
+        GenRank.com 실시간 데이터를 불러오지 못했습니다
+      </h3>
+      <p className="mt-1.5 text-sm text-[#545B56]">{message}</p>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium bg-[#1B4332] text-[#FFFFFF] rounded-lg hover:bg-[#143326] cursor-pointer"
+        >
+          <RefreshCw className="w-4 h-4" strokeWidth={1.6} />
+          <span>다시 시도</span>
+        </button>
+        <button
+          type="button"
+          onClick={onUseSnapshot}
+          className="min-h-[44px] px-4 text-sm font-medium bg-[#FFFFFF] border border-[#D2C9B8] text-[#1F2421] rounded-lg hover:bg-[#FBF8F3] cursor-pointer"
+        >
+          저장된 주간 스냅샷으로 계속 보기
+        </button>
+      </div>
+    </div>
+  );
+}

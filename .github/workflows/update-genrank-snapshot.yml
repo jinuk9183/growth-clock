@@ -1,0 +1,40 @@
+name: Update GenRank Snapshot
+
+on:
+  schedule:
+    # 매주 일요일 12:00 KST (UTC 일요일 03:00)
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch weekly GenRank API v2 snapshot
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          GENRANK_API_BASE_URL: https://api.genrank.com/v2
+        run: npm run fetch:snapshot
+
+      - name: Commit updated snapshot if changed
+        run: |
+          git config user.name "genrank-snapshot-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if [ -n "$(git status --porcelain data/genrank-snapshot.json)" ]; then
+            git add data/genrank-snapshot.json
+            git commit -m "chore: update weekly GenRank snapshot"
+            git push
+          else
+            echo "No snapshot changes detected."
+          fi

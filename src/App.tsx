@@ -1,0 +1,604 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, Bookmark, RefreshCw } from 'lucide-react';
+import kdcaFallback from '../data/kdca-growth-2017.json';
+import limitsFallback from '../data/product-limits.json';
+import snapshotFallback from '../data/genrank-snapshot.json';
+import { ChildInputBar } from './components/ChildInputBar';
+import { CompareAndLogDrawer } from './components/CompareAndLogDrawer';
+import { GenRankInsightsPanel } from './components/GenRankInsightsPanel';
+import { GrowthCurveChart } from './components/GrowthCurveChart';
+import { ProductDetailView } from './components/ProductDetailView';
+import { ProductRankList, type SortMode } from './components/ProductRankList';
+import { InsightBanner } from './components/InsightBanner';
+import { ApiErrorState, EmptySearchState, LoadingSkeleton } from './components/StateViews';
+import {
+  ageMonthsToBirthDate,
+  estimatePercentile,
+  evaluateProductGraduation,
+  rankProductsWithReversal,
+} from './lib/growth';
+import { downloadGraduationIcs } from './lib/ics';
+import {
+  loadCompareSlugs,
+  loadGrowthLogs,
+  loadSavedChildProfile,
+  saveChildProfile,
+  saveCompareSlugs,
+  saveGrowthLogs,
+} from './lib/storage';
+import type {
+  ChildProfile,
+  GenRankSnapshot,
+  GrowthLogEntry,
+  KdcaGrowthDataset,
+  ProductGraduationResult,
+  ProductLimitsDataset,
+} from './types';
+
+const DEFAULT_CHILD: ChildProfile = {
+  sex: 'male',
+  ageMonths: 14,
+  birthDate: ageMonthsToBirthDate(14),
+  heightCm: 79.5,
+  weightKg: 10.6,
+};
+
+function parseInitialRoute(): { categorySlug: string; itemSlug: string | null } {
+  const pathname = window.location.pathname;
+  const catMatch = pathname.match(/^\/c\/([a-z0-9-]+)\/?$/i);
+  if (catMatch) return { categorySlug: catMatch[1], itemSlug: null };
+  const itemMatch = pathname.match(/^\/item\/([a-z0-9-]+)\/?$/i);
+  if (itemMatch) return { categorySlug: 'products-baby-strollers', itemSlug: itemMatch[1] };
+  return { categorySlug: 'products-baby-strollers', itemSlug: null };
+}
+
+export default function App() {
+  const kdca = kdcaFallback as KdcaGrowthDataset;
+  const limitsData = limitsFallback as ProductLimitsDataset;
+
+  const initialRoute = useMemo(() => parseInitialRoute(), []);
+
+  const [snapshot, setSnapshot] = useState<GenRankSnapshot>(snapshotFallback as GenRankSnapshot);
+  const [dataSourceMode, setDataSourceMode] = useState<'live' | 'snapshot'>('snapshot');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const [activeCategorySlug, setActiveCategorySlug] = useState<string>(initialRoute.categorySlug);
+  const [detailItemSlug, setDetailItemSlug] = useState<string | null>(initialRoute.itemSlug);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+
+  const [child, setChild] = useState<ChildProfile>(() => loadSavedChildProfile() ?? DEFAULT_CHILD);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sortMode, setSortMode] = useState<SortMode>('dailyCost');
+
+  const [compareSlugs, setCompareSlugs] = useState<string[]>(() => loadCompareSlugs());
+  const [growthLogs, setGrowthLogs] = useState<GrowthLogEntry[]>(() => loadGrowthLogs());
+  const [drawerTab, setDrawerTab] = useState<'compare' | 'log' | null>(null);
+  const [justSavedLog, setJustSavedLog] = useState<boolean>(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 2400);
+  };
+
+  // Load latest snapshot via /api/snapshot (keeps local snapshot seamlessly if offline)
+  const fetchSnapshot = async (simulateError = false) => {
+    setLoading(true);
+    setApiError(null);
+    try {
+      const qs = simulateError ? '?simulate=error' : '';
+      const res = await fetch(`/api/snapshot${qs}`, { cache: 'no-store' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${res.status} 응답 오류`);
+      }
+      const payload = await res.json();
+      if (payload?.ok && payload?.data?.categories?.length) {
+        setSnapshot(payload.data as GenRankSnapshot);
+        setDataSourceMode(payload.meta?.mode === 'live' ? 'live' : 'snapshot');
+      }
+    } catch (err) {
+      if (simulateError) {
+        setApiError(err instanceof Error ? err.message : '실시간 API 연결에 실패했습니다.');
+      } else {
+        // Silent graceful fallback to bundled weekly snapshot
+        setDataSourceMode('snapshot');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('simulate') === 'error') {
+      void fetchSnapshot(true);
+    } else {
+      void fetchSnapshot(false);
+    }
+  }, []);
+
+  // Sync browser back/forward navigation
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseInitialRoute();
+      if (parsed.itemSlug) {
+        setDetailItemSlug(parsed.itemSlug);
+        const owner = limitsData.products[parsed.itemSlug]?.categoryKey;
+        if (owner) setActiveCategorySlug(owner);
+      } else {
+        setDetailItemSlug(null);
+        setActiveCategorySlug(parsed.categorySlug);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [limitsData.products]);
+
+  // Ensure item detail URL selects its owning category
+  useEffect(() => {
+    if (detailItemSlug && limitsData.products[detailItemSlug]) {
+      setActiveCategorySlug(limitsData.products[detailItemSlug].categoryKey);
+    }
+  }, [detailItemSlug, limitsData.products]);
+
+  // Save child profile updates to localStorage
+  useEffect(() => {
+    saveChildProfile(child);
+  }, [child]);
+
+  const activeCategory = useMemo(() => {
+    return (
+      snapshot.categories.find((c) => c.slug === activeCategorySlug) ?? snapshot.categories[0]
+    );
+  }, [snapshot.categories, activeCategorySlug]);
+
+  // Evaluate all products across all categories (for compare drawer & item detail)
+  const allEvaluatedMap = useMemo(() => {
+    const map = new Map<string, ProductGraduationResult>();
+    for (const cat of snapshot.categories) {
+      const rawResults = cat.rankings
+        .map((item) => {
+          const spec = limitsData.products[item.slug];
+          if (!spec) return null;
+          return evaluateProductGraduation(item, spec, child, kdca);
+        })
+        .filter((r): r is ProductGraduationResult => r !== null);
+      const ranked = rankProductsWithReversal(rawResults);
+      for (const r of ranked) map.set(r.item.slug, r);
+    }
+    return map;
+  }, [snapshot.categories, limitsData.products, child, kdca]);
+
+  const categoryResults = useMemo(() => {
+    if (!activeCategory) return [];
+    const list = activeCategory.rankings
+      .map((item) => allEvaluatedMap.get(item.slug))
+      .filter((r): r is ProductGraduationResult => r !== undefined);
+
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = q
+      ? list.filter(
+          (r) =>
+            r.spec.name.toLowerCase().includes(q) ||
+            r.spec.brand.toLowerCase().includes(q) ||
+            r.spec.subType.toLowerCase().includes(q)
+        )
+      : list;
+
+    return [...filtered].sort((a, b) => {
+      if (sortMode === 'aiRank') return a.item.rank - b.item.rank;
+      if (sortMode === 'remainingMonths') {
+        const av = a.remainingMonths ?? -999;
+        const bv = b.remainingMonths ?? -999;
+        return bv - av;
+      }
+      // dailyCost: active lowest cost first, expired after, unregistered last
+      const aScore = a.dailyCostKrw !== null ? a.dailyCostKrw : a.status === 'expired' ? 9999999 : 19999999;
+      const bScore = b.dailyCostKrw !== null ? b.dailyCostKrw : b.status === 'expired' ? 9999999 : 19999999;
+      return aScore - bScore;
+    });
+  }, [activeCategory, allEvaluatedMap, searchQuery, sortMode]);
+
+  const selectedResult = useMemo(() => {
+    if (selectedSlug) {
+      const hit = categoryResults.find((r) => r.item.slug === selectedSlug);
+      if (hit) return hit;
+    }
+    return (
+      categoryResults.find((r) => r.spec.specStatus === 'registered') ??
+      categoryResults[0] ??
+      null
+    );
+  }, [categoryResults, selectedSlug]);
+
+  const detailResult = detailItemSlug ? (allEvaluatedMap.get(detailItemSlug) ?? null) : null;
+
+  const compareResults = useMemo(() => {
+    return compareSlugs
+      .map((slug) => allEvaluatedMap.get(slug))
+      .filter((r): r is ProductGraduationResult => r !== undefined);
+  }, [compareSlugs, allEvaluatedMap]);
+
+  // Dynamic document title for SPA navigation SEO consistency
+  useEffect(() => {
+    if (detailResult) {
+      document.title = `${detailResult.spec.name} 몇 달 더 쓰나요? | 아이 성장 졸업 시계`;
+    } else if (activeCategory) {
+      document.title = `${activeCategory.label} 졸업 시계 & 하루당 비용 비교 | 몇 달 더 쓰나요?`;
+    }
+  }, [activeCategory, detailResult]);
+
+  const navigateToCategory = (slug: string) => {
+    setDetailItemSlug(null);
+    setActiveCategorySlug(slug);
+    setSelectedSlug(null);
+    setApiError(null);
+    if (window.location.pathname !== `/c/${slug}`) {
+      window.history.pushState({}, '', `/c/${slug}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToDetail = (slug: string) => {
+    setDetailItemSlug(slug);
+    if (window.location.pathname !== `/item/${slug}`) {
+      window.history.pushState({}, '', `/item/${slug}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateHome = () => {
+    setDetailItemSlug(null);
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const toggleCompare = (slug: string) => {
+    setCompareSlugs((prev) => {
+      const exists = prev.includes(slug);
+      const next = exists ? prev.filter((s) => s !== slug) : [...prev, slug].slice(0, 6);
+      saveCompareSlugs(next);
+      showToast(exists ? '비교함에서 제외했습니다.' : '후보 비교함에 담았습니다.');
+      return next;
+    });
+  };
+
+  const handleDownloadIcs = (result: ProductGraduationResult) => {
+    const ok = downloadGraduationIcs(result);
+    showToast(ok ? '졸업 30일 전 캘린더(.ics) 파일을 내려받았습니다.' : '한도 정보가 없어 알림을 만들 수 없습니다.');
+  };
+
+  const handleSaveGrowthLog = () => {
+    const heightPct = estimatePercentile(kdca.heightCm[child.sex], child.ageMonths, child.heightCm);
+    const weightPct = estimatePercentile(kdca.weightKg[child.sex], child.ageMonths, child.weightKg);
+    const entry: GrowthLogEntry = {
+      id: `${Date.now()}`,
+      recordedAt: new Date().toISOString(),
+      sex: child.sex,
+      ageMonths: child.ageMonths,
+      heightCm: child.heightCm,
+      weightKg: child.weightKg,
+      heightPercentile: heightPct,
+      weightPercentile: weightPct,
+      memo: '',
+    };
+    const next = [entry, ...growthLogs].slice(0, 30);
+    setGrowthLogs(next);
+    saveGrowthLogs(next);
+    setJustSavedLog(true);
+    showToast('우리 아이 성장 기록을 이 브라우저에 저장했습니다.');
+    window.setTimeout(() => setJustSavedLog(false), 2000);
+  };
+
+  const handleJumpToBetterValue = (slug: string) => {
+    setSelectedSlug(slug);
+    const el = document.getElementById(`product-row-${slug}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const handleShowAlternatives = (current: ProductGraduationResult) => {
+    const better = categoryResults
+      .filter(
+        (r) =>
+          r.item.slug !== current.item.slug &&
+          r.remainingMonths !== null &&
+          (current.remainingMonths === null || r.remainingMonths > current.remainingMonths)
+      )
+      .sort((a, b) => (b.remainingMonths ?? 0) - (a.remainingMonths ?? 0))[0];
+
+    if (better) {
+      setSortMode('remainingMonths');
+      handleJumpToBetterValue(better.item.slug);
+      showToast(`더 오래 쓰는 대안: ${better.spec.name}`);
+    } else {
+      showToast('현재 카테고리에서 더 긴 사용 기간의 등록 모델이 없습니다.');
+    }
+  };
+
+  const detailAlternatives = useMemo(() => {
+    if (!detailResult) return [];
+    const cat = snapshot.categories.find((c) => c.slug === detailResult.spec.categoryKey);
+    if (!cat) return [];
+    return cat.rankings
+      .map((item) => allEvaluatedMap.get(item.slug))
+      .filter(
+        (r): r is ProductGraduationResult =>
+          r !== undefined &&
+          r.item.slug !== detailResult.item.slug &&
+          r.remainingMonths !== null &&
+          r.remainingMonths > (detailResult.remainingMonths ?? 0)
+      )
+      .sort((a, b) => (b.remainingMonths ?? 0) - (a.remainingMonths ?? 0))
+      .slice(0, 3);
+  }, [detailResult, snapshot.categories, allEvaluatedMap]);
+
+  return (
+    <div className="min-h-screen bg-[#FBF8F3] text-[#1F2421] flex flex-col">
+      {/* Compact 3-zone top navigation bar (keeps mobile sticky height <= 10%) */}
+      <header className="sticky top-0 z-30 bg-[#FBF8F3]/95 border-b border-[#E5DFD3] ruler-edge-bottom">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateHome();
+            }}
+            className="text-base sm:text-lg font-bold tracking-tight text-[#1B4332] whitespace-nowrap shrink-0"
+          >
+            몇 달 더 쓰나요?
+          </a>
+
+          <nav className="hidden md:flex items-center gap-6 text-sm text-[#545B56]" aria-label="주요 메뉴">
+            {snapshot.categories.map((cat) => (
+              <a
+                key={cat.slug}
+                href={`/c/${cat.slug}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToCategory(cat.slug);
+                }}
+                className={`hover:text-[#1F2421] transition-colors whitespace-nowrap shrink-0 ${
+                  activeCategory?.slug === cat.slug && !detailResult
+                    ? 'text-[#1B4332] font-semibold underline underline-offset-4'
+                    : ''
+                }`}
+              >
+                {cat.label}
+              </a>
+            ))}
+            <button
+              type="button"
+              onClick={() => setDrawerTab('log')}
+              className="hover:text-[#1F2421] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              성장 기록
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            onClick={() => setDrawerTab('compare')}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 text-xs font-medium bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg whitespace-nowrap shrink-0 tabular-nums cursor-pointer"
+          >
+            <Bookmark className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span>비교함 ({compareSlugs.length})</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {detailResult ? (
+          <ProductDetailView
+            result={detailResult}
+            alternatives={detailAlternatives}
+            child={child}
+            kdca={kdca}
+            isCompared={compareSlugs.includes(detailResult.item.slug)}
+            onBack={() => navigateToCategory(detailResult.spec.categoryKey)}
+            onToggleCompare={toggleCompare}
+            onDownloadIcs={handleDownloadIcs}
+            onOpenAlternative={navigateToDetail}
+          />
+        ) : (
+          <>
+            {/* Editorial Growth Journal Hero */}
+            <section className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#545B56]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                  <span>측정 주 {snapshot.measurementWeek}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{dataSourceMode === 'live' ? 'GenRank 실시간 연동' : '주간 스냅샷'}</span>
+                  <span aria-hidden="true">·</span>
+                  <a
+                    href={activeCategory?.genrankUrl ?? 'https://www.genrank.com/ko-kr/'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[#1B4332] font-medium hover:underline"
+                  >
+                    <span>출처: GenRank.com</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  </a>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void fetchSnapshot(false)}
+                  className="inline-flex items-center gap-1 min-h-[32px] text-xs text-[#545B56] hover:text-[#1B4332] cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.6} />
+                  <span>데이터 새로고침</span>
+                </button>
+              </div>
+
+              <h1 className="text-[clamp(1.65rem,4vw,2.65rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
+                AI가 1위로 추천한 그 육아템, 우리 아이는 몇 달 뒤에 작아질까요?
+              </h1>
+              <p className="text-sm sm:text-base text-[#545B56] max-w-2xl leading-relaxed break-keep">
+                질병관리청 2017 소아청소년 성장도표와 GenRank.com AI 추천 순위를 결합해,
+                실제 사용 가능 개월 수와 하루당 진짜 비용을 바로 계산합니다.
+              </p>
+            </section>
+
+            {/* Immediate interactive input bar with pre-loaded default child */}
+            <ChildInputBar
+              child={child}
+              onChangeChild={setChild}
+              categories={snapshot.categories}
+              activeCategorySlug={activeCategory?.slug ?? 'products-baby-strollers'}
+              onSelectCategory={navigateToCategory}
+              searchQuery={searchQuery}
+              onChangeSearch={setSearchQuery}
+              onSaveGrowthLog={handleSaveGrowthLog}
+              justSavedLog={justSavedLog}
+            />
+
+            {/* Main content states: Error / Loading / Data */}
+            {apiError ? (
+              <ApiErrorState
+                message={apiError}
+                onRetry={() => void fetchSnapshot(false)}
+                onUseSnapshot={() => {
+                  setApiError(null);
+                  setDataSourceMode('snapshot');
+                }}
+              />
+            ) : loading ? (
+              <LoadingSkeleton />
+            ) : activeCategory ? (
+              <div className="space-y-6">
+                <InsightBanner
+                  category={activeCategory}
+                  results={categoryResults}
+                  measurementWeek={snapshot.measurementWeek}
+                  onJumpToBetterValue={handleJumpToBetterValue}
+                />
+
+                <GrowthCurveChart
+                  kdca={kdca}
+                  child={child}
+                  selectedResult={selectedResult}
+                />
+
+                {categoryResults.length === 0 ? (
+                  <EmptySearchState query={searchQuery} onReset={() => setSearchQuery('')} />
+                ) : (
+                  <ProductRankList
+                    results={categoryResults}
+                    sortMode={sortMode}
+                    onChangeSort={setSortMode}
+                    selectedSlug={selectedResult?.item.slug ?? null}
+                    onSelectProduct={setSelectedSlug}
+                    compareSlugs={compareSlugs}
+                    onToggleCompare={toggleCompare}
+                    onDownloadIcs={handleDownloadIcs}
+                    onShowAlternatives={handleShowAlternatives}
+                    onOpenDetail={navigateToDetail}
+                  />
+                )}
+
+                <GenRankInsightsPanel
+                  category={activeCategory}
+                  engines={snapshot.engines}
+                  measurementWeek={snapshot.measurementWeek}
+                />
+              </div>
+            ) : null}
+          </>
+        )}
+      </main>
+
+      {/* Honest institutional footer with KDCA & GenRank links */}
+      <footer className="mt-10 border-t border-[#E5DFD3] bg-[#F4EFE6]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-4 text-xs text-[#545B56] leading-relaxed">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-semibold text-[#1F2421]">
+              몇 달 더 쓰나요? — 아이 성장 졸업 시계
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {snapshot.categories.map((cat) => (
+                <a
+                  key={cat.slug}
+                  href={cat.genrankUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[#1B4332] hover:underline"
+                >
+                  GenRank {cat.label}
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#E5DFD3] flex flex-col gap-1.5">
+            <p>
+              성장 곡선 기준 데이터: 질병관리청 × 대한소아청소년과학회 「2017 소아청소년 성장도표」 (
+              <a
+                href="https://www.data.go.kr/data/15076588/fileData.do"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-[#1B4332]"
+              >
+                https://www.data.go.kr/data/15076588/fileData.do
+              </a>
+              {' / '}
+              <a
+                href="https://knhanes.kdca.go.kr/knhanes/grtcht/main.do"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-[#1B4332]"
+              >
+                https://knhanes.kdca.go.kr/knhanes/grtcht/main.do
+              </a>
+              )
+            </p>
+            <p>
+              AI 추천 순위·매트릭스·인용 데이터: GenRank.com API v2 (측정 주 {snapshot.measurementWeek}).
+              제조사 공식 사용 한도가 미확인된 모델은 추정하지 않고 “한도 미등록”으로 표시합니다.
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      <CompareAndLogDrawer
+        openTab={drawerTab}
+        onClose={() => setDrawerTab(null)}
+        onSwitchTab={setDrawerTab}
+        compareResults={compareResults}
+        onRemoveCompare={toggleCompare}
+        onDownloadIcs={handleDownloadIcs}
+        growthLogs={growthLogs}
+        onLoadLog={(entry) => {
+          setChild({
+            sex: entry.sex,
+            ageMonths: entry.ageMonths,
+            birthDate: ageMonthsToBirthDate(entry.ageMonths),
+            heightCm: entry.heightCm,
+            weightKg: entry.weightKg,
+          });
+          setDrawerTab(null);
+          showToast('저장된 성장 기록을 불러왔습니다.');
+        }}
+        onDeleteLog={(id) => {
+          const next = growthLogs.filter((l) => l.id !== id);
+          setGrowthLogs(next);
+          saveGrowthLogs(next);
+        }}
+      />
+
+      {toastMsg && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-[#1F2421] text-[#FFFFFF] text-xs font-medium shadow-sm whitespace-nowrap"
+        >
+          {toastMsg}
+        </div>
+      )}
+    </div>
+  );
+}

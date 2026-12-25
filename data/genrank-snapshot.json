@@ -1,0 +1,342 @@
+{
+  "schemaVersion": "2.0",
+  "source": "GenRank.com API v2",
+  "measurementWeek": "2026-W52",
+  "measuredAt": "2026-12-20T03:00:00Z",
+  "mode": "snapshot",
+  "engines": ["ChatGPT", "Claude", "Gemini", "Perplexity", "Google AI Overview", "Naver AI Briefing"],
+  "categories": [
+    {
+      "slug": "products-baby-strollers",
+      "label": "카시트·유모차",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers",
+      "autoDiscovered": false,
+      "totalPrompts": 48,
+      "limitMentionRatio": 22.9,
+      "rankings": [
+        {
+          "rank": 1,
+          "slug": "stokke-yoyo-3",
+          "name": "스토케 요요 3 (6+)",
+          "brand": "Stokke",
+          "aiScore": 84.2,
+          "mentionShare": 31.4,
+          "prevRank": 1,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 2,
+          "slug": "cybex-cloud-t",
+          "name": "싸이벡스 클라우드 T i-Size (베이스 포함)",
+          "brand": "Cybex",
+          "aiScore": 79.6,
+          "mentionShare": 27.8,
+          "prevRank": 3,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 3,
+          "slug": "bugaboo-fox-5",
+          "name": "부가부 폭스 5",
+          "brand": "Bugaboo",
+          "aiScore": 76.5,
+          "mentionShare": 24.1,
+          "prevRank": 2,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 4,
+          "slug": "britax-dualfix-pro",
+          "name": "브라이택스 듀얼픽스 프로 i-Size",
+          "brand": "Britax",
+          "aiScore": 71.8,
+          "mentionShare": 19.6,
+          "prevRank": 4,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 5,
+          "slug": "cybex-sirona-t",
+          "name": "싸이벡스 시로나 T i-Size (베이스 포함)",
+          "brand": "Cybex",
+          "aiScore": 66.3,
+          "mentionShare": 16.5,
+          "prevRank": 6,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 6,
+          "slug": "joolz-aer-plus",
+          "name": "줄즈 에어플러스",
+          "brand": "Joolz",
+          "aiScore": 62.1,
+          "mentionShare": 14.9,
+          "prevRank": 5,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 7,
+          "slug": "joie-ispin-360",
+          "name": "조이 아이스핀 360 메쉬",
+          "brand": "Joie",
+          "aiScore": 58.9,
+          "mentionShare": 12.8,
+          "prevRank": 8,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 8,
+          "slug": "britax-dualfix-plus",
+          "name": "브라이택스 듀얼픽스 플러스",
+          "brand": "Britax",
+          "aiScore": 54.4,
+          "mentionShare": 11.2,
+          "prevRank": 7,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 9,
+          "slug": "ryan-solo",
+          "name": "리안 솔로",
+          "brand": "Ryan",
+          "aiScore": 49.7,
+          "mentionShare": 9.8,
+          "prevRank": 9,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 10,
+          "slug": "maxi-cosi-mica-pro-eco",
+          "name": "맥시코시 미카 프로 에코",
+          "brand": "Maxi-Cosi",
+          "aiScore": 44.2,
+          "mentionShare": 8.1,
+          "prevRank": 10,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        },
+        {
+          "rank": 11,
+          "slug": "silver-cross-dune-unregistered",
+          "name": "실버크로스 듄 2 (국내 에디션)",
+          "brand": "Silver Cross",
+          "aiScore": 37.5,
+          "mentionShare": 6.4,
+          "prevRank": 11,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-strollers"
+        }
+      ],
+      "matrix": [
+        { "slug": "stokke-yoyo-3", "name": "스토케 요요 3 (6+)", "scores": { "ChatGPT": 1, "Claude": 1, "Gemini": 2, "Perplexity": 1, "Google AI Overview": 1, "Naver AI Briefing": 2 }, "spread": 1 },
+        { "slug": "cybex-cloud-t", "name": "싸이벡스 클라우드 T i-Size", "scores": { "ChatGPT": 2, "Claude": 3, "Gemini": 1, "Perplexity": 2, "Google AI Overview": 4, "Naver AI Briefing": 1 }, "spread": 3 },
+        { "slug": "bugaboo-fox-5", "name": "부가부 폭스 5", "scores": { "ChatGPT": 3, "Claude": 2, "Gemini": 3, "Perplexity": 4, "Google AI Overview": 2, "Naver AI Briefing": 4 }, "spread": 2 },
+        { "slug": "britax-dualfix-pro", "name": "브라이택스 듀얼픽스 프로", "scores": { "ChatGPT": 4, "Claude": 4, "Gemini": 5, "Perplexity": 3, "Google AI Overview": 3, "Naver AI Briefing": 3 }, "spread": 2 },
+        { "slug": "joolz-aer-plus", "name": "줄즈 에어플러스", "scores": { "ChatGPT": 5, "Claude": 6, "Gemini": 4, "Perplexity": 5, "Google AI Overview": 7, "Naver AI Briefing": 5 }, "spread": 3 },
+        { "slug": "joie-ispin-360", "name": "조이 아이스핀 360 메쉬", "scores": { "ChatGPT": 8, "Claude": 5, "Gemini": 6, "Perplexity": 7, "Google AI Overview": 5, "Naver AI Briefing": 6 }, "spread": 3 },
+        { "slug": "britax-dualfix-plus", "name": "브라이택스 듀얼픽스 플러스", "scores": { "ChatGPT": 7, "Claude": 8, "Gemini": 8, "Perplexity": 6, "Google AI Overview": 6, "Naver AI Briefing": 9 }, "spread": 3 }
+      ],
+      "citations": {
+        "totalCitations": 144,
+        "mentionsLimitCount": 33,
+        "mentionsLimitRatio": 22.9,
+        "topSources": [
+          { "domain": "blog.naver.com", "share": 34.0, "mentionsLimitRatio": 18.2, "note": "실사용 후기·휴대성 중심" },
+          { "domain": "nosearch.com", "share": 18.1, "mentionsLimitRatio": 46.2, "note": "신장·체중·i-Size 비교 언급 높음" },
+          { "domain": "danawa.com", "share": 14.6, "mentionsLimitRatio": 28.6, "note": "스펙표·가격 비교" },
+          { "domain": "youtube.com", "share": 11.8, "mentionsLimitRatio": 14.3, "note": "언박싱·폴딩 시연 위주" },
+          { "domain": "brand-official", "share": 9.0, "mentionsLimitRatio": 61.5, "note": "공식 매뉴얼·인증 규격" },
+          { "domain": "other", "share": 12.5, "mentionsLimitRatio": 8.3, "note": "커뮤니티·쇼핑몰 요약" }
+        ]
+      },
+      "history": [
+        { "week": "2026-W47", "topSlug": "stokke-yoyo-3", "topName": "스토케 요요 3 (6+)", "topScore": 82.0, "limitMentionRatio": 19.4 },
+        { "week": "2026-W48", "topSlug": "stokke-yoyo-3", "topName": "스토케 요요 3 (6+)", "topScore": 82.9, "limitMentionRatio": 20.1 },
+        { "week": "2026-W49", "topSlug": "bugaboo-fox-5", "topName": "부가부 폭스 5", "topScore": 83.4, "limitMentionRatio": 21.8 },
+        { "week": "2026-W50", "topSlug": "stokke-yoyo-3", "topName": "스토케 요요 3 (6+)", "topScore": 83.1, "limitMentionRatio": 21.2 },
+        { "week": "2026-W51", "topSlug": "stokke-yoyo-3", "topName": "스토케 요요 3 (6+)", "topScore": 83.8, "limitMentionRatio": 22.3 },
+        { "week": "2026-W52", "topSlug": "stokke-yoyo-3", "topName": "스토케 요요 3 (6+)", "topScore": 84.2, "limitMentionRatio": 22.9 }
+      ]
+    },
+    {
+      "slug": "products-baby",
+      "label": "아기띠",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby",
+      "autoDiscovered": true,
+      "totalPrompts": 36,
+      "limitMentionRatio": 19.4,
+      "rankings": [
+        {
+          "rank": 1,
+          "slug": "babybjorn-harmony",
+          "name": "베이비뵨 하모니 메쉬",
+          "brand": "BabyBjörn",
+          "aiScore": 81.5,
+          "mentionShare": 29.8,
+          "prevRank": 1,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby"
+        },
+        {
+          "rank": 2,
+          "slug": "ergobaby-omni-breeze",
+          "name": "에르고베이비 옴니 브리즈",
+          "brand": "Ergobaby",
+          "aiScore": 78.2,
+          "mentionShare": 26.4,
+          "prevRank": 2,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby"
+        },
+        {
+          "rank": 3,
+          "slug": "pognae-max",
+          "name": "포그내 맥스 올인원",
+          "brand": "Pognae",
+          "aiScore": 70.4,
+          "mentionShare": 20.5,
+          "prevRank": 3,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby"
+        },
+        {
+          "rank": 4,
+          "slug": "konny-baby-carrier-flex",
+          "name": "코니 아기띠 FLEX 에어메쉬",
+          "brand": "Konny",
+          "aiScore": 64.9,
+          "mentionShare": 17.2,
+          "prevRank": 4,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby"
+        },
+        {
+          "rank": 5,
+          "slug": "artipoppe-zeitgeist",
+          "name": "아티포페 자이트가이스트",
+          "brand": "Artipoppe",
+          "aiScore": 48.6,
+          "mentionShare": 8.9,
+          "prevRank": 5,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby"
+        }
+      ],
+      "matrix": [
+        { "slug": "babybjorn-harmony", "name": "베이비뵨 하모니 메쉬", "scores": { "ChatGPT": 1, "Claude": 2, "Gemini": 1, "Perplexity": 1, "Google AI Overview": 2, "Naver AI Briefing": 1 }, "spread": 1 },
+        { "slug": "ergobaby-omni-breeze", "name": "에르고베이비 옴니 브리즈", "scores": { "ChatGPT": 2, "Claude": 1, "Gemini": 2, "Perplexity": 2, "Google AI Overview": 1, "Naver AI Briefing": 3 }, "spread": 2 },
+        { "slug": "pognae-max", "name": "포그내 맥스 올인원", "scores": { "ChatGPT": 3, "Claude": 3, "Gemini": 3, "Perplexity": 4, "Google AI Overview": 3, "Naver AI Briefing": 2 }, "spread": 2 },
+        { "slug": "konny-baby-carrier-flex", "name": "코니 아기띠 FLEX 에어메쉬", "scores": { "ChatGPT": 4, "Claude": 4, "Gemini": 4, "Perplexity": 3, "Google AI Overview": 4, "Naver AI Briefing": 4 }, "spread": 1 }
+      ],
+      "citations": {
+        "totalCitations": 108,
+        "mentionsLimitCount": 21,
+        "mentionsLimitRatio": 19.4,
+        "topSources": [
+          { "domain": "blog.naver.com", "share": 41.7, "mentionsLimitRatio": 13.3, "note": "신생아 착용감·허리 통증 후기" },
+          { "domain": "cafe.naver.com", "share": 19.4, "mentionsLimitRatio": 9.5, "note": "맘카페 나눔·추천 리스트" },
+          { "domain": "brand-official", "share": 14.8, "mentionsLimitRatio": 62.5, "note": "체중 인증·권장 월령표" },
+          { "domain": "youtube.com", "share": 13.9, "mentionsLimitRatio": 6.7, "note": "착용법 영상" },
+          { "domain": "other", "share": 10.2, "mentionsLimitRatio": 18.2, "note": "비교 기사·커뮤니티" }
+        ]
+      },
+      "history": [
+        { "week": "2026-W47", "topSlug": "babybjorn-harmony", "topName": "베이비뵨 하모니 메쉬", "topScore": 79.1, "limitMentionRatio": 16.7 },
+        { "week": "2026-W48", "topSlug": "babybjorn-harmony", "topName": "베이비뵨 하모니 메쉬", "topScore": 79.8, "limitMentionRatio": 17.5 },
+        { "week": "2026-W49", "topSlug": "babybjorn-harmony", "topName": "베이비뵨 하모니 메쉬", "topScore": 80.4, "limitMentionRatio": 18.2 },
+        { "week": "2026-W50", "topSlug": "ergobaby-omni-breeze", "topName": "에르고베이비 옴니 브리즈", "topScore": 80.9, "limitMentionRatio": 19.1 },
+        { "week": "2026-W51", "topSlug": "babybjorn-harmony", "topName": "베이비뵨 하모니 메쉬", "topScore": 81.2, "limitMentionRatio": 18.8 },
+        { "week": "2026-W52", "topSlug": "babybjorn-harmony", "topName": "베이비뵨 하모니 메쉬", "topScore": 81.5, "limitMentionRatio": 19.4 }
+      ]
+    },
+    {
+      "slug": "products-baby-clothing",
+      "label": "유아동 의류",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-clothing",
+      "autoDiscovered": false,
+      "totalPrompts": 40,
+      "limitMentionRatio": 27.5,
+      "rankings": [
+        {
+          "rank": 1,
+          "slug": "bluedog-size-100",
+          "name": "블루독 베이비 상하복 (100호)",
+          "brand": "Bluedog",
+          "aiScore": 79.0,
+          "mentionShare": 24.6,
+          "prevRank": 1,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-clothing"
+        },
+        {
+          "rank": 2,
+          "slug": "minkmu-size-90",
+          "name": "밍크뮤 바디수트·내의 세트 (90호)",
+          "brand": "Minkmu",
+          "aiScore": 74.3,
+          "mentionShare": 21.8,
+          "prevRank": 2,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-clothing"
+        },
+        {
+          "rank": 3,
+          "slug": "topten-kids-100",
+          "name": "탑텐 키즈 베이직 셋업 (100호)",
+          "brand": "Topten Kids",
+          "aiScore": 71.1,
+          "mentionShare": 19.5,
+          "prevRank": 4,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-clothing"
+        },
+        {
+          "rank": 4,
+          "slug": "newbalance-kids-110",
+          "name": "뉴발란스 키즈 구스 아우터 (110호)",
+          "brand": "New Balance Kids",
+          "aiScore": 68.7,
+          "mentionShare": 17.9,
+          "prevRank": 3,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-clothing"
+        },
+        {
+          "rank": 5,
+          "slug": "northface-kids-120",
+          "name": "노스페이스 키즈 패딩 (120호)",
+          "brand": "The North Face Kids",
+          "aiScore": 62.5,
+          "mentionShare": 15.1,
+          "prevRank": 5,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-clothing"
+        },
+        {
+          "rank": 6,
+          "slug": "zara-kids-atelier",
+          "name": "자라 키즈 시즌 니트 (프리 표기)",
+          "brand": "Zara Kids",
+          "aiScore": 51.4,
+          "mentionShare": 9.3,
+          "prevRank": 6,
+          "genrankUrl": "https://www.genrank.com/ko-kr/c/products-baby-clothing"
+        }
+      ],
+      "matrix": [
+        { "slug": "bluedog-size-100", "name": "블루독 베이비 상하복 (100호)", "scores": { "ChatGPT": 1, "Claude": 2, "Gemini": 1, "Perplexity": 2, "Google AI Overview": 1, "Naver AI Briefing": 1 }, "spread": 1 },
+        { "slug": "minkmu-size-90", "name": "밍크뮤 바디수트·내의 (90호)", "scores": { "ChatGPT": 2, "Claude": 1, "Gemini": 3, "Perplexity": 3, "Google AI Overview": 2, "Naver AI Briefing": 2 }, "spread": 2 },
+        { "slug": "topten-kids-100", "name": "탑텐 키즈 베이직 셋업 (100호)", "scores": { "ChatGPT": 3, "Claude": 3, "Gemini": 2, "Perplexity": 1, "Google AI Overview": 4, "Naver AI Briefing": 3 }, "spread": 3 },
+        { "slug": "newbalance-kids-110", "name": "뉴발란스 키즈 아우터 (110호)", "scores": { "ChatGPT": 4, "Claude": 4, "Gemini": 4, "Perplexity": 4, "Google AI Overview": 3, "Naver AI Briefing": 4 }, "spread": 1 }
+      ],
+      "citations": {
+        "totalCitations": 120,
+        "mentionsLimitCount": 33,
+        "mentionsLimitRatio": 27.5,
+        "topSources": [
+          { "domain": "blog.naver.com", "share": 31.7, "mentionsLimitRatio": 23.7, "note": "사이즈업 후기·세탁 수축 경험" },
+          { "domain": "musinsa.com", "share": 20.8, "mentionsLimitRatio": 36.0, "note": "실측 사이즈표·구매자 후기" },
+          { "domain": "brand-official", "share": 18.3, "mentionsLimitRatio": 54.5, "note": "호수별 신장·체중 기준표" },
+          { "domain": "lotteon.com", "share": 15.0, "mentionsLimitRatio": 11.1, "note": "기획전·가격 정보" },
+          { "domain": "other", "share": 14.2, "mentionsLimitRatio": 17.6, "note": "커뮤니티·카페" }
+        ]
+      },
+      "history": [
+        { "week": "2026-W47", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 77.2, "limitMentionRatio": 24.0 },
+        { "week": "2026-W48", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 77.8, "limitMentionRatio": 25.0 },
+        { "week": "2026-W49", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 78.1, "limitMentionRatio": 26.2 },
+        { "week": "2026-W50", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 78.4, "limitMentionRatio": 26.5 },
+        { "week": "2026-W51", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 78.9, "limitMentionRatio": 27.1 },
+        { "week": "2026-W52", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 79.0, "limitMentionRatio": 27.5 }
+      ]
+    }
+  ]
+}

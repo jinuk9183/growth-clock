@@ -1,0 +1,6 @@
+{
+  "name": "몇 달 더 쓰나요? — 아이 성장 졸업 시계",
+  "description": "질병관리청 2017 소아청소년 성장도표와 GenRank AI 추천 데이터를 결합해 유모차·카시트·아기띠·아동복의 실제 사용 가능 개월 수와 하루당 진짜 비용을 계산합니다.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
