@@ -41,7 +41,6 @@ async function fetchJson(endpoint, params = {}) {
   const res = await fetch(parsed.toString(), {
     headers: {
       Authorization: `Bearer ${API_KEY}`,
-      'X-API-Key': API_KEY,
       Accept: 'application/json',
     },
     signal: AbortSignal.timeout(8000),
@@ -67,33 +66,36 @@ async function main() {
   console.log(`[fetch-snapshot] GenRank API v2 동기화 시작 (${BASE_URL})`);
 
   try {
-    const categoriesRes = await fetchJson('categories', { locale: 'ko-kr' });
-    const rawList = Array.isArray(categoriesRes)
-      ? categoriesRes
+    const categoriesRes = await fetchJson('categories', { language: 'ko' });
+    const rawList = Array.isArray(categoriesRes?.data?.categories)
+      ? categoriesRes.data.categories
       : Array.isArray(categoriesRes?.categories)
         ? categoriesRes.categories
-        : [];
+        : Array.isArray(categoriesRes)
+          ? categoriesRes
+          : [];
 
     const discoveredSlugs = rawList
       .filter((item) => {
-        const text = `${item.slug ?? ''} ${item.name ?? ''} ${item.label ?? ''}`.toLowerCase();
+        const text = `${item.slug ?? item.key ?? ''} ${item.name ?? ''} ${item.label ?? ''}`.toLowerCase();
         return DISCOVERY_KEYWORDS.some((kw) => text.includes(kw));
       })
-      .map((item) => item.slug)
-      .filter(Boolean);
+      .map((item) => String(item.slug ?? item.key ?? '').trim().toLowerCase())
+      .filter((s) => s && /^[a-z0-9-]+$/.test(s));
 
     const targetSlugs = Array.from(new Set([...CORE_SLUGS, ...discoveredSlugs]));
     console.log(`[fetch-snapshot] 탐색된 카테고리 키: ${targetSlugs.join(', ')}`);
 
     const updatedCategories = [];
     for (const slug of targetSlugs) {
+      if (!/^[a-z0-9-]+$/.test(slug)) continue;
       const existingCat = (existing.categories || []).find((c) => c.slug === slug);
       try {
         const [rankings, matrix, citations, history] = await Promise.all([
-          fetchJson('rankings', { category: slug, locale: 'ko-kr' }),
-          fetchJson('matrix', { category: slug, locale: 'ko-kr' }),
-          fetchJson('citations', { category: slug, locale: 'ko-kr' }),
-          fetchJson('history', { category: slug, locale: 'ko-kr' }),
+          fetchJson(`categories/${slug}/rankings`, { language: 'ko' }),
+          fetchJson(`categories/${slug}/matrix`, { language: 'ko' }),
+          fetchJson(`categories/${slug}/citations`, { language: 'ko' }),
+          fetchJson(`categories/${slug}/history`, { language: 'ko' }),
         ]);
 
         updatedCategories.push({

@@ -60,7 +60,18 @@ export async function fetchGenRankEndpoint(
   }
 
   const normalizedPath = endpointPath.replace(/^\/+/, '');
-  const allowedPrefixes = ['categories', 'rankings', 'matrix', 'citations', 'history'];
+  if (normalizedPath.includes('..') || normalizedPath.includes('\\')) {
+    return { ok: false, status: 400, reason: 'invalid_endpoint' };
+  }
+  const allowedPrefixes = [
+    'categories',
+    'entities',
+    'runs',
+    'rankings',
+    'matrix',
+    'citations',
+    'history',
+  ];
   if (!allowedPrefixes.some((p) => normalizedPath === p || normalizedPath.startsWith(`${p}/`))) {
     return { ok: false, status: 400, reason: 'invalid_endpoint' };
   }
@@ -72,14 +83,13 @@ export async function fetchGenRankEndpoint(
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 8000);
 
   try {
     const res = await fetch(url.toString(), {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        'X-API-Key': apiKey,
         Accept: 'application/json',
       },
       signal: controller.signal,
@@ -104,6 +114,81 @@ export function sanitizeCategorySlug(input: unknown): string | null {
   return null;
 }
 
+export interface NormalizedCategorySummary {
+  slug: string;
+  label: string;
+  genrankUrl: string;
+  autoDiscovered: boolean;
+  totalPrompts: number;
+}
+
+export function normalizeLiveCategoriesPayload(raw: unknown): NormalizedCategorySummary[] | null {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+  const nestedData = obj?.data && typeof obj.data === 'object' ? (obj.data as Record<string, unknown>) : null;
+
+  const list = Array.isArray(nestedData?.categories)
+    ? nestedData.categories
+    : Array.isArray(obj?.categories)
+      ? obj.categories
+      : Array.isArray(raw)
+        ? raw
+        : null;
+
+  if (!list) return null;
+
+  const mapped: NormalizedCategorySummary[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const rawSlug = typeof rec.slug === 'string'
+      ? rec.slug
+      : typeof rec.key === 'string'
+        ? rec.key
+        : typeof rec.id === 'string'
+          ? rec.id
+          : '';
+    const slug = rawSlug.trim().toLowerCase();
+    if (!slug || !/^[a-z0-9-]+$/.test(slug)) continue;
+
+    const label =
+      typeof rec.label === 'string' && rec.label.trim()
+        ? rec.label.trim()
+        : typeof rec.name === 'string' && rec.name.trim()
+          ? rec.name.trim()
+          : slug;
+
+    const rawUrl =
+      typeof rec.genrankUrl === 'string'
+        ? rec.genrankUrl
+        : typeof rec.url === 'string'
+          ? rec.url
+          : '';
+    const safeUrl =
+      rawUrl && /^https:\/\/(www\.)?genrank\.com\//i.test(rawUrl)
+        ? rawUrl
+        : `https://www.genrank.com/ko-kr/c/${slug}`;
+
+    const totalPrompts =
+      typeof rec.totalPrompts === 'number'
+        ? rec.totalPrompts
+        : typeof rec.promptCount === 'number'
+          ? rec.promptCount
+          : typeof rec.prompt_count === 'number'
+            ? rec.prompt_count
+            : 0;
+
+    mapped.push({
+      slug,
+      label,
+      genrankUrl: safeUrl,
+      autoDiscovered: !ALLOWED_CATEGORY_SLUGS.has(slug),
+      totalPrompts,
+    });
+  }
+
+  return mapped;
+}
+
 export async function getMergedGenRankPayload(): Promise<{
   snapshot: Record<string, unknown>;
   meta: {
@@ -113,7 +198,7 @@ export async function getMergedGenRankPayload(): Promise<{
   };
 }> {
   const local = loadLocalSnapshot();
-  const liveAttempt = await fetchGenRankEndpoint('categories', { locale: 'ko-kr' });
+  const liveAttempt = await fetchGenRankEndpoint('categories', { language: 'ko' });
 
   if (!liveAttempt.ok) {
     return {
@@ -126,12 +211,11 @@ export async function getMergedGenRankPayload(): Promise<{
     };
   }
 
-  // When live API responds, return snapshot merged with live categories metadata
-  // while keeping our schema consistent.
+  const normalizedCategories = normalizeLiveCategoriesPayload(liveAttempt.data);
   const payload = {
     ...local,
     mode: 'live',
-    liveCategoriesPayload: liveAttempt.data,
+    liveCategoriesPayload: normalizedCategories ?? liveAttempt.data,
   };
   return {
     snapshot: payload,

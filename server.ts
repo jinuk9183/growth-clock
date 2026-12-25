@@ -7,6 +7,7 @@ import {
   fetchGenRankEndpoint,
   getMergedGenRankPayload,
   loadLocalSnapshot,
+  normalizeLiveCategoriesPayload,
   sanitizeCategorySlug,
 } from './server/genrankProxy.ts';
 
@@ -53,9 +54,10 @@ async function start() {
 
   // Category discovery endpoint
   app.get('/api/categories', async (_req, res) => {
-    const live = await fetchGenRankEndpoint('categories', { locale: 'ko-kr' });
+    const live = await fetchGenRankEndpoint('categories', { language: 'ko' });
     if (live.ok) {
-      res.json({ ok: true, source: 'live', data: live.data });
+      const mapped = normalizeLiveCategoriesPayload(live.data);
+      res.json({ ok: true, source: 'live', data: mapped && mapped.length > 0 ? mapped : live.data });
       return;
     }
     const snapshot = loadLocalSnapshot() as { categories?: Array<Record<string, unknown>> };
@@ -72,7 +74,7 @@ async function start() {
   // Per-category rankings, matrix, citations, history
   app.get('/api/rankings', async (req, res) => {
     const slug = sanitizeCategorySlug(req.query.category) ?? 'products-baby-strollers';
-    const live = await fetchGenRankEndpoint('rankings', { category: slug, locale: 'ko-kr' });
+    const live = await fetchGenRankEndpoint(`categories/${slug}/rankings`, { language: 'ko' });
     if (live.ok) {
       res.json({ ok: true, source: 'live', category: slug, data: live.data });
       return;

@@ -10,7 +10,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const url = new URL(req.url ?? '/api/rankings', 'http://localhost');
   const slug = sanitizeCategorySlug(url.searchParams.get('category')) ?? 'products-baby-strollers';
 
-  const live = await fetchGenRankEndpoint('rankings', { category: slug, locale: 'ko-kr' });
+  const live = await fetchGenRankEndpoint(`categories/${slug}/rankings`, { language: 'ko' });
   if (live.ok) {
     res.statusCode = 200;
     res.end(JSON.stringify({ ok: true, source: 'live', category: slug, data: live.data }));
