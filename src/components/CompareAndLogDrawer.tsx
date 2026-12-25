@@ -125,7 +125,7 @@ export function CompareAndLogDrawer({
                               <button
                                 type="button"
                                 onClick={() => onDownloadIcs(res)}
-                                aria-label="졸업 30일 전 캘린더 다운로드"
+                                aria-label="졸업 30일 전 일정 추가"
                                 className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[#1B4332] hover:bg-[#F4EFE6] rounded cursor-pointer"
                               >
                                 <CalendarPlus className="w-4 h-4" strokeWidth={1.6} />

@@ -143,7 +143,7 @@ export function ProductDetailView({
               className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium rounded-lg border border-[#D2C9B8] bg-[#FFFFFF] text-[#1F2421] hover:bg-[#F4EFE6] cursor-pointer"
             >
               <CalendarPlus className="w-4 h-4" strokeWidth={1.6} />
-              <span>졸업 30일 전 알림(.ics)</span>
+              <span>졸업 30일 전 일정 추가</span>
             </button>
           )}
         </div>

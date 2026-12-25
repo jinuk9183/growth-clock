@@ -239,7 +239,7 @@ export function ProductRankList({
                     className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-medium rounded-lg border border-[#D2C9B8] bg-[#FFFFFF] text-[#1F2421] hover:bg-[#F4EFE6] transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.6} />
-                    <span>졸업 30일 전 .ics</span>
+                    <span>졸업 30일 전 일정 추가</span>
                   </button>
                 )}
 

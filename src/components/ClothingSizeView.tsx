@@ -4,8 +4,10 @@ import type {
   ChildProfile,
   ClothingBrandsDataset,
   GenRankCategory,
+  KdcaGrowthDataset,
   ProductGraduationResult,
 } from '../types';
+import { LifespanTimelineChart } from './LifespanTimelineChart';
 
 interface ClothingSizeViewProps {
   category: GenRankCategory;
@@ -15,6 +17,7 @@ interface ClothingSizeViewProps {
   onSelectSize: (slug: string) => void;
   onDownloadIcs: (result: ProductGraduationResult) => void;
   child: ChildProfile;
+  kdca: KdcaGrowthDataset;
   clothingBrands: ClothingBrandsDataset;
   measurementWeek: string;
   engines: string[];
@@ -35,6 +38,7 @@ export function ClothingSizeView({
   onSelectSize,
   onDownloadIcs,
   child,
+  kdca,
   clothingBrands,
   measurementWeek,
   engines,
@@ -209,11 +213,11 @@ export function ClothingSizeView({
                         e.stopPropagation();
                         onDownloadIcs(res);
                       }}
-                      aria-label={`${sizeNum}호 졸업 30일 전 알림 저장`}
+                      aria-label={`${sizeNum}호 졸업 30일 전 일정 추가`}
                       className="min-h-[36px] px-2.5 inline-flex items-center gap-1 text-[11px] font-medium bg-[#FFFFFF] border border-[#D2C9B8] text-[#1F2421] hover:bg-[#F4EFE6] rounded-md whitespace-nowrap cursor-pointer"
                     >
                       <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.6} />
-                      <span className="hidden sm:inline">.ics</span>
+                      <span className="hidden sm:inline">일정 추가</span>
                     </button>
                   )}
                 </div>
@@ -235,6 +239,17 @@ export function ClothingSizeView({
           . 내의·실내복은 정사이즈, 아우터·두꺼운 겨울옷은 한 치수 여유 선택이 일반적입니다.
         </p>
       </section>
+
+      {/* 1.5 Seasonal Lifespan Timeline Bar (80~140호) */}
+      <LifespanTimelineChart
+        mode="clothing"
+        results={orderedSizes}
+        child={child}
+        kdca={kdca}
+        selectedSlug={selectedSize?.item.slug ?? null}
+        recommendedSlug={recommendedSlug}
+        onSelect={onSelectSize}
+      />
 
       {/* 2. GenRank AI Recommended Brand Candidates directly below selected size */}
       <section
@@ -290,12 +305,14 @@ export function ClothingSizeView({
                           {meta?.categoryLabel ?? '유아동 의류'}
                         </span>
                       </div>
-                      <h3 className="mt-1.5 text-base font-bold text-[#1F2421]">
-                        {brandName}
-                        <span className="ml-1.5 text-xs font-normal text-[#6E746F]">
+                      <div className="mt-1.5">
+                        <h3 className="text-base font-bold text-[#1F2421] leading-snug">
+                          {brandName}
+                        </h3>
+                        <p className="text-xs font-normal text-[#6E746F] mt-0.5">
                           {brandEn}
-                        </span>
-                      </h3>
+                        </p>
+                      </div>
                     </div>
 
                     <div className="text-right shrink-0 tabular-nums">

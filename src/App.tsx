@@ -10,9 +10,11 @@ import { CompareAndLogDrawer } from './components/CompareAndLogDrawer';
 import { GenRankInsightsPanel } from './components/GenRankInsightsPanel';
 import { GraduationVerdictBanner } from './components/GraduationVerdictBanner';
 import { GrowthCurveChart } from './components/GrowthCurveChart';
+import { LifespanTimelineChart } from './components/LifespanTimelineChart';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ProductRankList, type SortMode } from './components/ProductRankList';
 import { InsightBanner } from './components/InsightBanner';
+import { ValueScatterChart } from './components/ValueScatterChart';
 import { ApiErrorState, EmptySearchState, LoadingSkeleton } from './components/StateViews';
 import {
   ageMonthsToBirthDate,
@@ -343,7 +345,7 @@ export default function App() {
 
   const handleDownloadIcs = (result: ProductGraduationResult) => {
     const ok = downloadGraduationIcs(result);
-    showToast(ok ? '졸업 30일 전 캘린더(.ics) 파일을 내려받았습니다.' : '한도 정보가 없어 알림을 만들 수 없습니다.');
+    showToast(ok ? '졸업 30일 전 일정 파일을 내려받았습니다. 열어서 캘린더에 추가하세요.' : '한도 정보가 없어 일정을 만들 수 없습니다.');
   };
 
   const handleSaveGrowthLog = () => {
@@ -570,12 +572,28 @@ export default function App() {
                     onSelectSize={handleSelectProductAndScroll}
                     onDownloadIcs={handleDownloadIcs}
                     child={child}
+                    kdca={kdca}
                     clothingBrands={clothingBrands}
                     measurementWeek={snapshot.measurementWeek}
                     engines={snapshot.engines}
                   />
                 ) : (
                   <>
+                    <LifespanTimelineChart
+                      mode="gear"
+                      results={allCategoryProducts}
+                      child={child}
+                      kdca={kdca}
+                      selectedSlug={selectedResult?.item.slug ?? null}
+                      onSelect={handleSelectProductAndScroll}
+                    />
+
+                    <ValueScatterChart
+                      results={allCategoryProducts}
+                      selectedSlug={selectedResult?.item.slug ?? null}
+                      onSelect={handleSelectProductAndScroll}
+                    />
+
                     <InsightBanner
                       category={activeCategory}
                       results={allCategoryProducts}
@@ -635,6 +653,13 @@ export default function App() {
                   category={activeCategory}
                   engines={snapshot.engines}
                   measurementWeek={snapshot.measurementWeek}
+                  labelOverrides={
+                    activeCategory.slug === 'products-baby-clothing'
+                      ? Object.fromEntries(
+                          Object.values(clothingBrands.brands).map((b) => [b.slug, b.brandName])
+                        )
+                      : undefined
+                  }
                 />
               </div>
             ) : null}

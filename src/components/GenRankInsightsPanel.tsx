@@ -6,12 +6,14 @@ interface GenRankInsightsPanelProps {
   category: GenRankCategory;
   engines: string[];
   measurementWeek: string;
+  labelOverrides?: Record<string, string>;
 }
 
 export function GenRankInsightsPanel({
   category,
   engines,
   measurementWeek,
+  labelOverrides,
 }: GenRankInsightsPanelProps) {
   const [tab, setTab] = useState<'matrix' | 'citations' | 'history'>('matrix');
 
@@ -73,7 +75,7 @@ export function GenRankInsightsPanel({
               {category.matrix.map((row) => (
                 <tr key={row.slug} className="hover:bg-[#FBF8F3]">
                   <td className="py-3 pr-4 font-medium text-[#1F2421] whitespace-nowrap">
-                    {row.name}
+                    {labelOverrides?.[row.slug] ?? row.name}
                   </td>
                   {engines.map((engine) => {
                     const rankVal = row.scores[engine];

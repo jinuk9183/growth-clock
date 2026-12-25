@@ -253,7 +253,7 @@
         {
           "rank": 1,
           "slug": "bluedog-size-100",
-          "name": "블루독 베이비 상하복 (100호)",
+          "name": "블루독 베이비",
           "brand": "Bluedog",
           "aiScore": 79.0,
           "mentionShare": 24.6,
@@ -263,7 +263,7 @@
         {
           "rank": 2,
           "slug": "minkmu-size-90",
-          "name": "밍크뮤 바디수트·내의 세트 (90호)",
+          "name": "밍크뮤",
           "brand": "Minkmu",
           "aiScore": 74.3,
           "mentionShare": 21.8,
@@ -273,7 +273,7 @@
         {
           "rank": 3,
           "slug": "topten-kids-100",
-          "name": "탑텐 키즈 베이직 셋업 (100호)",
+          "name": "탑텐 키즈",
           "brand": "Topten Kids",
           "aiScore": 71.1,
           "mentionShare": 19.5,
@@ -283,7 +283,7 @@
         {
           "rank": 4,
           "slug": "newbalance-kids-110",
-          "name": "뉴발란스 키즈 구스 아우터 (110호)",
+          "name": "뉴발란스 키즈",
           "brand": "New Balance Kids",
           "aiScore": 68.7,
           "mentionShare": 17.9,
@@ -293,7 +293,7 @@
         {
           "rank": 5,
           "slug": "northface-kids-120",
-          "name": "노스페이스 키즈 패딩 (120호)",
+          "name": "노스페이스 키즈",
           "brand": "The North Face Kids",
           "aiScore": 62.5,
           "mentionShare": 15.1,
@@ -303,7 +303,7 @@
         {
           "rank": 6,
           "slug": "zara-kids-atelier",
-          "name": "자라 키즈 시즌 니트 (프리 표기)",
+          "name": "자라 키즈",
           "brand": "Zara Kids",
           "aiScore": 51.4,
           "mentionShare": 9.3,
@@ -312,10 +312,10 @@
         }
       ],
       "matrix": [
-        { "slug": "bluedog-size-100", "name": "블루독 베이비 상하복 (100호)", "scores": { "ChatGPT": 1, "Claude": 2, "Gemini": 1, "Perplexity": 2, "Google AI Overview": 1, "Naver AI Briefing": 1 }, "spread": 1 },
-        { "slug": "minkmu-size-90", "name": "밍크뮤 바디수트·내의 (90호)", "scores": { "ChatGPT": 2, "Claude": 1, "Gemini": 3, "Perplexity": 3, "Google AI Overview": 2, "Naver AI Briefing": 2 }, "spread": 2 },
-        { "slug": "topten-kids-100", "name": "탑텐 키즈 베이직 셋업 (100호)", "scores": { "ChatGPT": 3, "Claude": 3, "Gemini": 2, "Perplexity": 1, "Google AI Overview": 4, "Naver AI Briefing": 3 }, "spread": 3 },
-        { "slug": "newbalance-kids-110", "name": "뉴발란스 키즈 아우터 (110호)", "scores": { "ChatGPT": 4, "Claude": 4, "Gemini": 4, "Perplexity": 4, "Google AI Overview": 3, "Naver AI Briefing": 4 }, "spread": 1 }
+        { "slug": "bluedog-size-100", "name": "블루독 베이비", "scores": { "ChatGPT": 1, "Claude": 2, "Gemini": 1, "Perplexity": 2, "Google AI Overview": 1, "Naver AI Briefing": 1 }, "spread": 1 },
+        { "slug": "minkmu-size-90", "name": "밍크뮤", "scores": { "ChatGPT": 2, "Claude": 1, "Gemini": 3, "Perplexity": 3, "Google AI Overview": 2, "Naver AI Briefing": 2 }, "spread": 2 },
+        { "slug": "topten-kids-100", "name": "탑텐 키즈", "scores": { "ChatGPT": 3, "Claude": 3, "Gemini": 2, "Perplexity": 1, "Google AI Overview": 4, "Naver AI Briefing": 3 }, "spread": 3 },
+        { "slug": "newbalance-kids-110", "name": "뉴발란스 키즈", "scores": { "ChatGPT": 4, "Claude": 4, "Gemini": 4, "Perplexity": 4, "Google AI Overview": 3, "Naver AI Briefing": 4 }, "spread": 1 }
       ],
       "citations": {
         "totalCitations": 120,
@@ -330,12 +330,12 @@
         ]
       },
       "history": [
-        { "week": "2026-W47", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 77.2, "limitMentionRatio": 24.0 },
-        { "week": "2026-W48", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 77.8, "limitMentionRatio": 25.0 },
-        { "week": "2026-W49", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 78.1, "limitMentionRatio": 26.2 },
-        { "week": "2026-W50", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 78.4, "limitMentionRatio": 26.5 },
-        { "week": "2026-W51", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 78.9, "limitMentionRatio": 27.1 },
-        { "week": "2026-W52", "topSlug": "bluedog-size-100", "topName": "블루독 베이비 상하복 (100호)", "topScore": 79.0, "limitMentionRatio": 27.5 }
+        { "week": "2026-W47", "topSlug": "bluedog-size-100", "topName": "블루독 베이비", "topScore": 77.2, "limitMentionRatio": 24.0 },
+        { "week": "2026-W48", "topSlug": "bluedog-size-100", "topName": "블루독 베이비", "topScore": 77.8, "limitMentionRatio": 25.0 },
+        { "week": "2026-W49", "topSlug": "bluedog-size-100", "topName": "블루독 베이비", "topScore": 78.1, "limitMentionRatio": 26.2 },
+        { "week": "2026-W50", "topSlug": "bluedog-size-100", "topName": "블루독 베이비", "topScore": 78.4, "limitMentionRatio": 26.5 },
+        { "week": "2026-W51", "topSlug": "bluedog-size-100", "topName": "블루독 베이비", "topScore": 78.9, "limitMentionRatio": 27.1 },
+        { "week": "2026-W52", "topSlug": "bluedog-size-100", "topName": "블루독 베이비", "topScore": 79.0, "limitMentionRatio": 27.5 }
       ]
     }
   ]
