@@ -94,3 +94,77 @@ export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorState
     </div>
   );
 }
+
+export function SlowLoadingBanner() {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5D3B3] bg-[#FEF9EC] px-3.5 py-2.5 text-xs text-[#92400E]"
+    >
+      <span>실시간 GenRank API 응답이 2초 이상 지연되고 있습니다. 잠시만 기다려 주세요.</span>
+      <span className="font-semibold tabular-nums">연결 중...</span>
+    </div>
+  );
+}
+
+interface FallbackSnapshotBannerProps {
+  measurementWeek: string;
+  reason?: string | null;
+  onRetry: () => void;
+}
+
+export function FallbackSnapshotBanner({
+  measurementWeek,
+  reason,
+  onRetry,
+}: FallbackSnapshotBannerProps) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5B8A5] bg-[#FAF0EC] px-3.5 py-2.5 text-xs text-[#7F2F1D]"
+    >
+      <div className="min-w-0 break-keep">
+        <strong className="font-semibold">오프라인/폴백 스냅샷 표시 중</strong> · 실시간 API 대신 측정 주{' '}
+        <span className="font-semibold tabular-nums">{measurementWeek}</span> 저장 데이터로 계산했습니다.
+        {reason === 'rate_limited' ? ' (요청 한도 초과)' : ''}
+      </div>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-md border border-[#D2C9B8] bg-[#FFFFFF] text-[#1F2421] font-semibold hover:bg-[#FBF8F3] whitespace-nowrap shrink-0 cursor-pointer"
+      >
+        <RefreshCw className="w-3 h-3" strokeWidth={1.8} />
+        <span>다시 시도</span>
+      </button>
+    </div>
+  );
+}
+
+interface EmptyCategoryStateProps {
+  onRetry: () => void;
+}
+
+export function EmptyCategoryState({ onRetry }: EmptyCategoryStateProps) {
+  return (
+    <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-8 text-center">
+      <div className="w-11 h-11 mx-auto rounded-full bg-[#F4EFE6] flex items-center justify-center text-[#545B56] mb-3">
+        <SearchX className="w-5 h-5" strokeWidth={1.6} />
+      </div>
+      <h3 className="text-base font-semibold text-[#1F2421]">
+        표시할 제품 데이터가 비어 있습니다
+      </h3>
+      <p className="mt-1.5 text-sm text-[#545B56]">
+        일시적인 응답 누락일 수 있습니다. 데이터를 다시 불러와 주세요.
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-4 inline-flex items-center gap-1.5 min-h-[42px] px-4 text-sm font-medium bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg cursor-pointer"
+      >
+        <RefreshCw className="w-4 h-4" strokeWidth={1.6} />
+        <span>데이터 다시 불러오기</span>
+      </button>
+    </div>
+  );
+}
+

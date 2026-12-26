@@ -176,6 +176,10 @@ export interface GrowthLogEntry {
   heightPercentile: number;
   weightPercentile: number;
   memo: string;
+  heightDiffCm?: number | null;
+  weightDiffKg?: number | null;
+  graduationShiftMonths?: number | null;
+  trackedProductName?: string | null;
 }
 
 export interface ClothingBrandMeta {

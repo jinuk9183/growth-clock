@@ -60,9 +60,16 @@ export function GraduationVerdictBanner({
     >
       {/* Top row: Quick product selector + label */}
       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between mb-1.5">
-        <p className="text-xs font-medium text-[#545B56]">
-          {isClothingSize ? '선택 표준 호수 졸업 결론' : '선택 제품 졸업 결론'}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs font-medium text-[#545B56]">
+            {isClothingSize ? '선택 표준 호수 졸업 결론' : '선택 제품 졸업 결론'}
+          </p>
+          {isRegistered && result.remainingMonths !== null && result.remainingMonths > 0 && result.remainingMonths <= 6 && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#E5B8A5] text-[11px] font-bold text-[#C83E2B] tabular-nums whitespace-nowrap">
+              졸업 임박 D-{Math.max(1, Math.round(result.remainingMonths * 30.4375))}
+            </span>
+          )}
+        </div>
 
         {productOptions.length > 0 && (
           <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">

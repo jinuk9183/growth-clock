@@ -98,7 +98,14 @@ export function CompareAndLogDrawer({
                     {compareResults.map((res) => (
                       <tr key={res.item.slug}>
                         <td className="p-3">
-                          <div className="font-semibold text-[#1F2421]">{res.spec.name}</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-[#1F2421]">{res.spec.name}</span>
+                            {res.remainingMonths !== null && res.remainingMonths > 0 && res.remainingMonths <= 6 && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#FAF0EC] border border-[#E5B8A5] text-[10px] font-bold text-[#C83E2B] whitespace-nowrap">
+                                D-{Math.max(1, Math.round(res.remainingMonths * 30.4375))}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[11px] text-[#6E746F]">
                             {res.item.rank !== null ? `AI #${res.item.rank}` : 'AI 미집계'} ·{' '}
                             {res.graduationDate && res.remainingMonths && res.remainingMonths > 0
@@ -163,6 +170,28 @@ export function CompareAndLogDrawer({
                     <div className="text-sm font-semibold text-[#1F2421] mt-0.5">
                       {entry.heightCm}cm ({entry.heightPercentile}백분위) · {entry.weightKg}kg ({entry.weightPercentile}백분위)
                     </div>
+                    {(entry.heightDiffCm != null || entry.weightDiffKg != null || entry.graduationShiftMonths != null) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {(entry.heightDiffCm != null || entry.weightDiffKg != null) && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#F4EFE6] text-[#1F2421] font-medium">
+                            직전 대비 키 {(entry.heightDiffCm ?? 0) >= 0 ? `+${entry.heightDiffCm ?? 0}` : entry.heightDiffCm}cm ·
+                            몸무게 {(entry.weightDiffKg ?? 0) >= 0 ? `+${entry.weightDiffKg ?? 0}` : entry.weightDiffKg}kg
+                          </span>
+                        )}
+                        {entry.graduationShiftMonths != null && entry.graduationShiftMonths !== 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-semibold ${
+                              entry.graduationShiftMonths < 0
+                                ? 'bg-[#FAF0EC] text-[#C83E2B]'
+                                : 'bg-[#EBF3EE] text-[#1B4332]'
+                            }`}
+                          >
+                            {entry.trackedProductName ? `${entry.trackedProductName.split(' (')[0]} ` : ''}
+                            예상 졸업일 {entry.graduationShiftMonths > 0 ? `+${entry.graduationShiftMonths}` : entry.graduationShiftMonths}개월 바뀌었어요
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button

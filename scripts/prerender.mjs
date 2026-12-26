@@ -2,8 +2,9 @@
 /**
  * SSG 프리렌더 스크립트 (scripts/prerender.mjs)
  * - 홈(/), 카테고리별(/c/:slug), 제품별(/item/:slug) 정적 HTML을 dist/에 생성합니다.
- * - 페이지마다 고유 <title>, <meta name="description">, og:title, og:description, og:image를 삽입합니다.
- * - <div id="root"> 안에 JS 없이도 읽히는 시맨틱 요약 HTML(h1, 설명, 제품 비교 요약, 출처 링크)을 삽입합니다.
+ * - 기본 기준(남아 14개월 · 79.5cm · 10.6kg)으로 질병관리청 2017 성장도표 교차점을 실제 계산해
+ *   <div id="root"> 상단에 졸업 연월·남은 개월·하루 비용·병목 기준·새 사실 3가지·졸업 뒤 할 일을 삽입합니다.
+ * - 페이지마다 고유 <title>, <meta name="description">, og:title, og:description, og:image, canonical을 삽입합니다.
  * - sitemap.xml 과 robots.txt 를 함께 생성합니다 (noindex 금지).
  */
 
@@ -14,6 +15,24 @@ const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const SITE_URL = (process.env.SITE_URL || 'https://growth-clock-xivw.vercel.app').replace(/\/+$/, '');
 const KDCA_DATA_URL = 'https://www.data.go.kr/data/15076588/fileData.do';
 const KDCA_HOME_URL = 'https://knhanes.kdca.go.kr/knhanes/grtcht/main.do';
+
+const DEFAULT_CHILD = {
+  sex: 'male',
+  label: '남아 14개월 · 79.5cm · 10.6kg',
+  ageMonths: 14,
+  heightCm: 79.5,
+  weightKg: 10.6,
+};
+
+const PERCENTILE_LEVELS = [
+  { key: 'p3', value: 3 },
+  { key: 'p10', value: 10 },
+  { key: 'p25', value: 25 },
+  { key: 'p50', value: 50 },
+  { key: 'p75', value: 75 },
+  { key: 'p90', value: 90 },
+  { key: 'p97', value: 97 },
+];
 
 function escapeHtml(str) {
   return String(str)
@@ -26,6 +45,194 @@ function escapeHtml(str) {
 
 function formatKrw(value) {
   return `${Math.round(Number(value) || 0).toLocaleString('ko-KR')}원`;
+}
+
+function formatShortDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  return `${y}년 ${m}월`;
+}
+
+function addMonthsToDate(months, from = new Date()) {
+  return new Date(from.getTime() + months * 30.4375 * 24 * 60 * 60 * 1000);
+}
+
+function interpolateAnchorRow(points, ageMonths) {
+  if (ageMonths <= points[0].m) return points[0];
+  const last = points[points.length - 1];
+  if (ageMonths >= last.m) return last;
+
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (ageMonths >= a.m && ageMonths <= b.m) {
+      const t = (ageMonths - a.m) / (b.m - a.m);
+      return {
+        m: ageMonths,
+        p3: a.p3 + (b.p3 - a.p3) * t,
+        p10: a.p10 + (b.p10 - a.p10) * t,
+        p25: a.p25 + (b.p25 - a.p25) * t,
+        p50: a.p50 + (b.p50 - a.p50) * t,
+        p75: a.p75 + (b.p75 - a.p75) * t,
+        p90: a.p90 + (b.p90 - a.p90) * t,
+        p97: a.p97 + (b.p97 - a.p97) * t,
+      };
+    }
+  }
+  return last;
+}
+
+function valueAtPercentile(row, percentile) {
+  const clamped = Math.max(1, Math.min(99, percentile));
+  if (clamped <= 3) {
+    const slope = (row.p10 - row.p3) / 7;
+    return Math.max(0.5, row.p3 - (3 - clamped) * slope * 0.7);
+  }
+  if (clamped >= 97) {
+    const slope = (row.p97 - row.p90) / 7;
+    return row.p97 + (clamped - 97) * slope * 0.7;
+  }
+
+  for (let i = 0; i < PERCENTILE_LEVELS.length - 1; i += 1) {
+    const low = PERCENTILE_LEVELS[i];
+    const high = PERCENTILE_LEVELS[i + 1];
+    if (clamped >= low.value && clamped <= high.value) {
+      const t = (clamped - low.value) / (high.value - low.value);
+      return row[low.key] + (row[high.key] - row[low.key]) * t;
+    }
+  }
+  return row.p50;
+}
+
+function estimatePercentile(points, ageMonths, measuredValue) {
+  const row = interpolateAnchorRow(points, ageMonths);
+  if (measuredValue <= row.p3) {
+    const span = Math.max(0.1, row.p10 - row.p3);
+    const est = 3 - ((row.p3 - measuredValue) / span) * 7;
+    return Math.max(1, Math.round(est * 10) / 10);
+  }
+  if (measuredValue >= row.p97) {
+    const span = Math.max(0.1, row.p97 - row.p90);
+    const est = 97 + ((measuredValue - row.p97) / span) * 7;
+    return Math.min(99, Math.round(est * 10) / 10);
+  }
+
+  for (let i = 0; i < PERCENTILE_LEVELS.length - 1; i += 1) {
+    const low = PERCENTILE_LEVELS[i];
+    const high = PERCENTILE_LEVELS[i + 1];
+    const vLow = row[low.key];
+    const vHigh = row[high.key];
+    if (measuredValue >= vLow && measuredValue <= vHigh) {
+      const t = (measuredValue - vLow) / Math.max(0.01, vHigh - vLow);
+      const pct = low.value + (high.value - low.value) * t;
+      return Math.round(pct * 10) / 10;
+    }
+  }
+  return 50;
+}
+
+function findCrossingAgeMonths(points, percentile, limitValue) {
+  const maxMonth = points[points.length - 1].m;
+  const startVal = valueAtPercentile(interpolateAnchorRow(points, 0), percentile);
+  if (limitValue <= startVal) return 0;
+
+  let prevM = 0;
+  let prevV = startVal;
+  for (let m = 0.5; m <= maxMonth; m += 0.5) {
+    const currV = valueAtPercentile(interpolateAnchorRow(points, m), percentile);
+    if (currV >= limitValue) {
+      const t = (limitValue - prevV) / Math.max(0.001, currV - prevV);
+      return Math.round((prevM + t * 0.5) * 10) / 10;
+    }
+    prevM = m;
+    prevV = currV;
+  }
+  return null;
+}
+
+function evaluateProduct(product, rankingItem, kdca, child = DEFAULT_CHILD) {
+  if (!product || product.specStatus !== 'registered' || (!product.maxHeightCm && !product.maxWeightKg && !product.maxMonths)) {
+    return {
+      product,
+      rankingItem,
+      status: 'unregistered',
+      remainingMonths: null,
+      graduationDate: null,
+      graduationText: '공식 한도 미등록',
+      dailyCostKrw: null,
+      limitingFactor: 'none',
+      limitingDetail: '제조사 공식 신장·체중 상한 미등록',
+      sellDateText: null,
+    };
+  }
+
+  const heightSeries = kdca.heightCm[child.sex];
+  const weightSeries = kdca.weightKg[child.sex];
+  const heightPct = estimatePercentile(heightSeries, child.ageMonths, child.heightCm);
+  const weightPct = estimatePercentile(weightSeries, child.ageMonths, child.weightKg);
+
+  const candidates = [];
+  if (product.maxHeightCm) {
+    const age = findCrossingAgeMonths(heightSeries, heightPct, product.maxHeightCm);
+    if (age !== null) {
+      candidates.push({ factor: 'height', age, detail: `신장 한도 ${product.maxHeightCm}cm 먼저 도달` });
+    }
+  }
+  if (product.maxWeightKg) {
+    const age = findCrossingAgeMonths(weightSeries, weightPct, product.maxWeightKg);
+    if (age !== null) {
+      candidates.push({ factor: 'weight', age, detail: `체중 한도 ${product.maxWeightKg}kg 먼저 도달` });
+    }
+  }
+  if (product.maxMonths) {
+    candidates.push({ factor: 'age', age: product.maxMonths, detail: `권장 월령 ${product.maxMonths}개월 기준 도달` });
+  }
+
+  candidates.sort((a, b) => a.age - b.age);
+  const earliest = candidates[0] || null;
+  if (!earliest) {
+    return {
+      product,
+      rankingItem,
+      status: 'unregistered',
+      remainingMonths: null,
+      graduationDate: null,
+      graduationText: '한도 미등록',
+      dailyCostKrw: null,
+      limitingFactor: 'none',
+      limitingDetail: '한도 미등록',
+      sellDateText: null,
+    };
+  }
+
+  const remainingMonths = Math.round((earliest.age - child.ageMonths) * 10) / 10;
+  const graduationDate = addMonthsToDate(Math.max(0, remainingMonths));
+  const dailyCostKrw =
+    product.priceKrw > 0 && remainingMonths > 0.5
+      ? Math.round(product.priceKrw / (remainingMonths * 30.4375))
+      : null;
+  const sellDate =
+    remainingMonths > 0
+      ? new Date(Math.max(Date.now(), graduationDate.getTime() - 90 * 24 * 60 * 60 * 1000))
+      : null;
+
+  const graduationText =
+    remainingMonths <= 0
+      ? '이미 사용 한도 도달'
+      : `${formatShortDate(graduationDate)}까지 · ${remainingMonths.toFixed(1)}개월 남음`;
+
+  return {
+    product,
+    rankingItem,
+    status: remainingMonths <= 0 ? 'expired' : remainingMonths <= 6 ? 'soon' : 'safe',
+    remainingMonths,
+    graduationDate,
+    graduationText,
+    dailyCostKrw,
+    limitingFactor: earliest.factor,
+    limitingDetail: earliest.detail,
+    sellDateText: sellDate ? formatShortDate(sellDate) : null,
+  };
 }
 
 function formatLimitText(product) {
@@ -60,125 +267,172 @@ function extractSizeNum(slug) {
   return m ? Number(m[1]) : 999;
 }
 
-function buildHomeBodyHtml(snapshot, limitsMap, clothingBrands) {
+function buildCategoryFactsHtml(categorySlug, evaluatedList) {
+  const active = evaluatedList.filter((e) => e.remainingMonths !== null && e.remainingMonths > 0);
+  if (active.length === 0) return '';
+
+  const isClothing = categorySlug === 'products-baby-clothing';
+  let heightCount = 0;
+  let weightCount = 0;
+  let ageCount = 0;
+  for (const e of active) {
+    if (e.limitingFactor === 'height') heightCount += 1;
+    else if (e.limitingFactor === 'weight') weightCount += 1;
+    else if (e.limitingFactor === 'age') ageCount += 1;
+  }
+
+  const shortest = [...active].sort((a, b) => a.remainingMonths - b.remainingMonths)[0];
+  const longest = [...active].sort((a, b) => b.remainingMonths - a.remainingMonths)[0];
+
+  const priced = active.filter((e) => e.dailyCostKrw !== null);
+  const topAiPriced = priced
+    .filter((e) => e.rankingItem && e.rankingItem.rank != null)
+    .sort((a, b) => a.rankingItem.rank - b.rankingItem.rank);
+  const aiTop1 = topAiPriced[0] || null;
+  const aiTop3 = topAiPriced.filter((e) => e.rankingItem.rank <= 3);
+  const priciestTop3 = aiTop3.length > 0 ? [...aiTop3].sort((a, b) => b.dailyCostKrw - a.dailyCostKrw)[0] : null;
+
+  let fact1 = '';
+  if (isClothing) {
+    const rec = active.find((e) => e.remainingMonths >= 6) || active[0];
+    fact1 = `<strong>지금 살 추천 표준 호수:</strong> ${escapeHtml(rec.product.name)} (${escapeHtml(rec.graduationText)})`;
+  } else if (aiTop1 && priciestTop3 && aiTop1.product.slug !== priciestTop3.product.slug) {
+    const ratio = (priciestTop3.dailyCostKrw / aiTop1.dailyCostKrw).toFixed(1);
+    fact1 = `<strong>AI 순위 vs 하루 비용 역전:</strong> AI #${escapeHtml(priciestTop3.rankingItem.rank)} ${escapeHtml(priciestTop3.product.name)}(하루 ${escapeHtml(formatKrw(priciestTop3.dailyCostKrw))})은 AI #${escapeHtml(aiTop1.rankingItem.rank)} ${escapeHtml(aiTop1.product.name)}(하루 ${escapeHtml(formatKrw(aiTop1.dailyCostKrw))}) 대비 <strong>${escapeHtml(ratio)}배</strong> 차이`;
+  } else if (priced.length > 0) {
+    const cheapest = [...priced].sort((a, b) => a.dailyCostKrw - b.dailyCostKrw)[0];
+    fact1 = `<strong>최저 하루당 비용:</strong> ${escapeHtml(cheapest.product.name)} · 하루 ${escapeHtml(formatKrw(cheapest.dailyCostKrw))}`;
+  }
+
+  const fact2 = `<strong>가장 빠른 졸업 vs 최장 사용:</strong> ${escapeHtml(shortest.product.name)} ${shortest.remainingMonths.toFixed(1)}개월 vs ${escapeHtml(longest.product.name)} ${longest.remainingMonths.toFixed(1)}개월`;
+  const fact3 = `<strong>먼저 막히는 병목 기준:</strong> 신장 한도 ${heightCount}개 · 체중 한도 ${weightCount}개 · 권장 월령 ${ageCount}개 (등록·사용 가능 ${active.length}개 기준)`;
+
+  return `
+      <section style="margin-top:16px;padding:16px;background:#FFFFFF;border:1px solid #E5DFD3;border-radius:10px;">
+        <h2 style="font-size:16px;color:#1F2421;margin:0 0 8px;">데이터로 드러난 새 사실 3가지 (${escapeHtml(DEFAULT_CHILD.label)} 기준)</h2>
+        <ul style="margin:0;padding-left:20px;line-height:1.75;font-size:14px;color:#1F2421;">
+          ${fact1 ? `<li>${fact1}</li>` : ''}
+          <li>${fact2}</li>
+          <li>${fact3}</li>
+        </ul>
+      </section>`;
+}
+
+function buildNextActionSummaryHtml() {
+  return `
+      <section style="margin-top:16px;padding:16px;background:#F4EFE6;border:1px solid #E5DFD3;border-radius:10px;">
+        <h2 style="font-size:16px;color:#1F2421;margin:0 0 8px;">졸업 뒤 바로 할 일</h2>
+        <ul style="margin:0;padding-left:20px;line-height:1.75;font-size:14px;color:#1F2421;">
+          <li><strong>당근 판매 글 초안 복사:</strong> 정가·예상 사용 개월·권장 정리 시점(졸업 D-90)만 사실대로 채워 복사합니다(중고 시세 추정 없음).</li>
+          <li><strong>물려주기·가족 공유 요약 &amp; 조건 링크:</strong> 아이 키·몸무게와 졸업일을 한 문단 요약 또는 공유 URL로 전달합니다.</li>
+          <li><strong>다음 단계 갈아타기 추천:</strong> 현재 제품보다 오래 쓰는 상위/대안 모델 1~2개를 바로 비교합니다.</li>
+          <li><strong>캘린더 알림(.ics):</strong> 졸업일 D-Day와 졸업 90일 전 판매 타이밍 알림 2건을 함께 저장합니다.</li>
+        </ul>
+      </section>`;
+}
+
+function buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca) {
   const categories = snapshot.categories || [];
-  const strollers = getCategoryProducts('products-baby-strollers', limitsMap);
-  const carriers = getCategoryProducts('products-baby', limitsMap);
-  const clothingSizes = getCategoryProducts('products-baby-clothing', limitsMap).sort(
-    (a, b) => extractSizeNum(a.slug) - extractSizeNum(b.slug)
-  );
+  const strollerCat = categories.find((c) => c.slug === 'products-baby-strollers');
+  const carrierCat = categories.find((c) => c.slug === 'products-baby');
   const clothingCat = categories.find((c) => c.slug === 'products-baby-clothing');
-  const brandCount = (clothingCat?.rankings || []).length;
+
+  const strollerRankMap = new Map((strollerCat?.rankings || []).map((r) => [r.slug, r]));
+  const carrierRankMap = new Map((carrierCat?.rankings || []).map((r) => [r.slug, r]));
+
+  const strollerEvals = getCategoryProducts('products-baby-strollers', limitsMap).map((spec) =>
+    evaluateProduct(spec, strollerRankMap.get(spec.slug) || null, kdca)
+  );
+  const carrierEvals = getCategoryProducts('products-baby', limitsMap).map((spec) =>
+    evaluateProduct(spec, carrierRankMap.get(spec.slug) || null, kdca)
+  );
+  const clothingEvals = getCategoryProducts('products-baby-clothing', limitsMap)
+    .sort((a, b) => extractSizeNum(a.slug) - extractSizeNum(b.slug))
+    .map((spec) => evaluateProduct(spec, null, kdca));
+
+  const strollerTop3 = strollerEvals
+    .filter((e) => e.rankingItem && e.rankingItem.rank <= 3)
+    .sort((a, b) => a.rankingItem.rank - b.rankingItem.rank);
+  const carrierTop2 = carrierEvals
+    .filter((e) => e.rankingItem && e.rankingItem.rank <= 2)
+    .sort((a, b) => a.rankingItem.rank - b.rankingItem.rank);
+  const clothingRec =
+    clothingEvals.find((e) => e.remainingMonths !== null && e.remainingMonths >= 6) || clothingEvals[0];
+
+  const defaultResultRows = [
+    ...strollerTop3,
+    ...carrierTop2,
+    ...(clothingRec ? [clothingRec] : []),
+  ]
+    .map((e) => {
+      const rankTag = e.rankingItem
+        ? `AI #${e.rankingItem.rank}${e.rankingItem.aiScore ? ` (${Number(e.rankingItem.aiScore).toFixed(1)}점)` : ''}`
+        : 'KS K 0051 표준';
+      const costText = e.dailyCostKrw !== null ? ` · 하루 ${formatKrw(e.dailyCostKrw)}` : '';
+      return `<li><a href="/item/${escapeHtml(e.product.slug)}" style="color:#1B4332;font-weight:600;">${escapeHtml(e.product.name)}</a> (${escapeHtml(rankTag)}) → <strong>${escapeHtml(e.graduationText)}</strong>${escapeHtml(costText)} · ${escapeHtml(e.limitingDetail)}</li>`;
+    })
+    .join('');
 
   const categoryLinks = categories
     .map((cat) => {
       if (cat.slug === 'products-baby-clothing') {
-        return `<a href="/c/${escapeHtml(cat.slug)}" style="margin-right:16px;color:#1B4332;font-weight:600;">${escapeHtml(cat.label)} (표준 ${clothingSizes.length}개 호수 · AI 브랜드 ${brandCount}곳)</a>`;
+        return `<a href="/c/${escapeHtml(cat.slug)}" style="margin-right:16px;color:#1B4332;font-weight:600;">${escapeHtml(cat.label)} (표준 ${clothingEvals.length}개 호수 · AI 브랜드 ${(cat.rankings || []).length}곳)</a>`;
       }
       const totalCount = getCategoryProducts(cat.slug, limitsMap).length;
       return `<a href="/c/${escapeHtml(cat.slug)}" style="margin-right:16px;color:#1B4332;font-weight:600;">${escapeHtml(cat.label)} (${totalCount}개)</a>`;
     })
     .join('');
 
-  const categoryCountItems = categories
-    .map((cat) => {
-      const catProducts = getCategoryProducts(cat.slug, limitsMap);
-      const rankedCount = (cat.rankings || []).length;
-      const unregCount = catProducts.filter((p) => p.specStatus === 'unregistered').length;
-      if (cat.slug === 'products-baby-clothing') {
-        return `<li><a href="/c/${escapeHtml(cat.slug)}" style="color:#1B4332;font-weight:600;">${escapeHtml(cat.label)}</a>: KS K 0051 표준 호수 ${catProducts.length}개 (80·90·100·110·120·130·140호) · GenRank AI 추천 브랜드 후보 ${rankedCount}곳</li>`;
-      }
-      return `<li><a href="/c/${escapeHtml(cat.slug)}" style="color:#1B4332;font-weight:600;">${escapeHtml(cat.label)}</a>: 총 ${catProducts.length}개 모델 (GenRank AI 집계 ${rankedCount}개 · 공식 한도 미등록 ${unregCount}개)</li>`;
+  const brandPreview = (clothingCat?.rankings || [])
+    .slice(0, 6)
+    .map((item) => {
+      const meta = clothingBrands[item.slug];
+      return `AI #${item.rank} ${meta?.brandName ?? item.brand} (${meta?.fitLabel ?? '실측 미등록'})`;
     })
-    .join('');
-
-  const summarySections = categories
-    .map((cat) => {
-      if (cat.slug === 'products-baby-clothing') {
-        const sizeList = clothingSizes
-          .map(
-            (spec) =>
-              `<li><a href="/item/${escapeHtml(spec.slug)}" style="color:#1F2421;font-weight:600;">${escapeHtml(spec.name)}</a> — ${escapeHtml(spec.subType)}</li>`
-          )
-          .join('');
-        const brandList = (cat.rankings || [])
-          .map((item) => {
-            const meta = clothingBrands[item.slug];
-            const bName = meta?.brandName ?? item.brand;
-            const fit = meta?.fitLabel ?? '실측 미등록';
-            return `<li>AI #${escapeHtml(item.rank)} ${escapeHtml(bName)} — 핏/사이즈 성향: ${escapeHtml(fit)}</li>`;
-          })
-          .join('');
-
-        return `
-          <section style="margin-top:20px;">
-            <h2 style="font-size:18px;color:#1F2421;margin:0 0 8px;">${escapeHtml(cat.label)} 표준 호수 요약 (80~140호)</h2>
-            <p style="font-size:13px;color:#545B56;margin:0 0 8px;">
-              한국 KS 아동복 치수 기준(KS K 0051) · 질병관리청 2017 성장도표 ·
-              <a href="${escapeHtml(cat.genrankUrl)}" style="color:#1B4332;">GenRank.com 원본 보기</a>
-            </p>
-            <ul style="margin:0 0 12px;padding-left:20px;line-height:1.8;font-size:14px;">${sizeList}</ul>
-            <h3 style="font-size:15px;color:#1F2421;margin:0 0 6px;">GenRank AI 추천 브랜드 후보군 (${brandCount}곳)</h3>
-            <ul style="margin:0;padding-left:20px;line-height:1.8;font-size:14px;">${brandList}</ul>
-          </section>`;
-      }
-
-      const catProducts = getCategoryProducts(cat.slug, limitsMap);
-      const topItems = (cat.rankings || []).slice(0, 5);
-      const rows = topItems
-        .map((item) => {
-          const spec = limitsMap[item.slug];
-          const priceText = spec && spec.priceKrw > 0 ? formatKrw(spec.priceKrw) : '—';
-          const limitText = formatLimitText(spec);
-          return `
-            <li>
-              <a href="/item/${escapeHtml(item.slug)}" style="color:#1F2421;font-weight:600;">AI #${escapeHtml(item.rank)} ${escapeHtml(item.name)}</a>
-              — 참고가 ${escapeHtml(priceText)} · ${escapeHtml(limitText)}
-            </li>`;
-        })
-        .join('');
-
-      return `
-        <section style="margin-top:20px;">
-          <h2 style="font-size:18px;color:#1F2421;margin:0 0 8px;">${escapeHtml(cat.label)} 비교 요약 (총 ${catProducts.length}개)</h2>
-          <p style="font-size:13px;color:#545B56;margin:0 0 8px;">
-            인용 출처 사용 한도 언급률 ${Number(cat.limitMentionRatio || 0).toFixed(1)}% ·
-            <a href="${escapeHtml(cat.genrankUrl)}" style="color:#1B4332;">GenRank.com 원본 보기</a>
-          </p>
-          <ul style="margin:0;padding-left:20px;line-height:1.8;font-size:14px;">${rows}</ul>
-        </section>`;
-    })
-    .join('');
+    .join(' · ');
 
   return `
     <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Pretendard,sans-serif;color:#1F2421;">
-      <p style="font-size:13px;color:#545B56;margin:0 0 8px;">측정 주 ${escapeHtml(snapshot.measurementWeek)} · 출처: GenRank.com</p>
+      <p style="font-size:13px;color:#545B56;margin:0 0 8px;">측정 주 ${escapeHtml(snapshot.measurementWeek)} · 출처: GenRank.com × 질병관리청 2017 성장도표</p>
       <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px;">AI가 1위로 추천한 그 육아템, 우리 아이는 몇 달 뒤에 작아질까요?</h1>
       <p style="font-size:15px;line-height:1.6;color:#545B56;margin:0 0 16px;">
-        질병관리청 2017 소아청소년 성장도표와 GenRank.com AI 추천 순위를 결합해 카시트·유모차 ${strollers.length}개, 아기띠 ${carriers.length}개의 남은 사용 개월 수·하루당 실제 비용과 유아동 의류 KS 표준 호수(80~140호)별 착용 기간·추천 브랜드를 계산합니다.
+        질병관리청 2017 소아청소년 성장도표와 GenRank.com AI 추천 순위를 결합해 카시트·유모차 ${strollerEvals.length}개, 아기띠 ${carrierEvals.length}개의 남은 사용 개월 수·하루당 실제 비용과 유아동 의류 KS 표준 호수(80~140호)별 착용 기간을 계산합니다.
       </p>
       <nav aria-label="카테고리" style="margin-bottom:20px;">${categoryLinks}</nav>
-      <section style="margin-top:16px;padding:16px;background:#F4EFE6;border:1px solid #E5DFD3;border-radius:8px;">
-        <h2 style="font-size:16px;color:#1F2421;margin:0 0 8px;">호수별 · 카테고리별 비교 요약</h2>
-        <ul style="margin:0;padding-left:20px;line-height:1.8;font-size:14px;">${categoryCountItems}</ul>
+
+      <section style="padding:18px;background:#FFFFFF;border:2px solid #1B4332;border-radius:10px;">
+        <h2 style="font-size:18px;color:#1B4332;margin:0 0 8px;">기본 기준 실제 계산 결과 (${escapeHtml(DEFAULT_CHILD.label)})</h2>
+        <p style="font-size:13px;color:#545B56;margin:0 0 10px;">현재 브라우저에서 키·몸무게·월령을 바꾸면 성장곡선 교차점과 졸업일·하루 비용이 즉시 다시 계산됩니다.</p>
+        <ul style="margin:0;padding-left:20px;line-height:1.85;font-size:14px;">${defaultResultRows}</ul>
       </section>
-      ${summarySections}
+
+      ${buildCategoryFactsHtml('products-baby-strollers', strollerEvals)}
+      ${buildNextActionSummaryHtml()}
+
+      <section style="margin-top:20px;">
+        <h2 style="font-size:17px;color:#1F2421;margin:0 0 6px;">유아동 의류 AI 추천 브랜드 후보군 미리보기</h2>
+        <p style="font-size:13px;color:#545B56;margin:0;">${escapeHtml(brandPreview)}</p>
+      </section>
       ${buildSourceFooterHtml(snapshot.measurementWeek, 'https://www.genrank.com/ko-kr/')}
     </main>`;
 }
 
-function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands) {
+function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands, kdca) {
   if (cat.slug === 'products-baby-clothing') {
-    const sizeRows = getCategoryProducts(cat.slug, limitsMap)
+    const sizeEvals = getCategoryProducts(cat.slug, limitsMap)
       .sort((a, b) => extractSizeNum(a.slug) - extractSizeNum(b.slug))
+      .map((spec) => evaluateProduct(spec, null, kdca));
+
+    const sizeRows = sizeEvals
       .map(
-        (spec) => `
+        (e) => `
           <tr>
             <td style="padding:8px;border-bottom:1px solid #E5DFD3;font-weight:600;">
-              <a href="/item/${escapeHtml(spec.slug)}" style="color:#1F2421;">${escapeHtml(spec.name)}</a>
+              <a href="/item/${escapeHtml(e.product.slug)}" style="color:#1F2421;">${escapeHtml(e.product.name)}</a>
             </td>
-            <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(spec.subType)}</td>
-            <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(spec.officialSourceLabel)}</td>
+            <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(e.graduationText)}</td>
+            <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(e.product.subType)}</td>
+            <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(e.limitingDetail)}</td>
           </tr>`
       )
       .join('');
@@ -208,13 +462,15 @@ function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands) {
         <p style="font-size:15px;line-height:1.6;color:#545B56;margin:0 0 16px;">
           한국 KS 아동복 치수 기준(KS K 0051)과 질병관리청 2017 성장도표로 80·90·100·110·120·130·140호별 착용 가능 기간을 계산하고, GenRank AI 추천 브랜드 ${(cat.rankings || []).length}곳 후보를 함께 확인합니다.
         </p>
-        <h2 style="font-size:18px;margin:0 0 8px;">표준 호수 기준표 (80~140호)</h2>
+        ${buildCategoryFactsHtml(cat.slug, sizeEvals)}
+        <h2 style="font-size:18px;margin:20px 0 8px;">표준 호수별 실제 계산 결과 (${escapeHtml(DEFAULT_CHILD.label)})</h2>
         <table style="width:100%;border-collapse:collapse;font-size:14px;text-align:left;margin-bottom:24px;">
           <thead>
             <tr style="border-bottom:1px solid #1F2421;">
               <th style="padding:8px;">호수</th>
-              <th style="padding:8px;">기준 신장 · 참고 체중</th>
-              <th style="padding:8px;">출처 기준</th>
+              <th style="padding:8px;">예상 착용 종료</th>
+              <th style="padding:8px;">기준 신장 · 체중</th>
+              <th style="padding:8px;">먼저 오는 기준</th>
             </tr>
           </thead>
           <tbody>${sizeRows}</tbody>
@@ -231,29 +487,33 @@ function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands) {
           </thead>
           <tbody>${brandRows}</tbody>
         </table>
+        ${buildNextActionSummaryHtml()}
         ${buildSourceFooterHtml(snapshot.measurementWeek, cat.genrankUrl)}
       </main>`;
   }
 
   const rankMap = new Map((cat.rankings || []).map((item) => [item.slug, item]));
-  const catProducts = getCategoryProducts(cat.slug, limitsMap).sort((a, b) => {
-    const ar = rankMap.get(a.slug)?.rank ?? 9999;
-    const br = rankMap.get(b.slug)?.rank ?? 9999;
-    if (ar !== br) return ar - br;
-    return a.name.localeCompare(b.name, 'ko');
-  });
+  const catEvals = getCategoryProducts(cat.slug, limitsMap)
+    .map((spec) => evaluateProduct(spec, rankMap.get(spec.slug) || null, kdca))
+    .sort((a, b) => {
+      const ar = a.rankingItem?.rank ?? 9999;
+      const br = b.rankingItem?.rank ?? 9999;
+      if (ar !== br) return ar - br;
+      return a.product.name.localeCompare(b.product.name, 'ko');
+    });
 
-  const rows = catProducts
-    .map((spec) => {
-      const rankItem = rankMap.get(spec.slug);
+  const rows = catEvals
+    .map((e) => {
+      const costText = e.dailyCostKrw !== null ? formatKrw(e.dailyCostKrw) : '—';
       return `
         <tr>
-          <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${rankItem ? `#${escapeHtml(rankItem.rank)}` : '미집계'}</td>
+          <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${e.rankingItem ? `#${escapeHtml(e.rankingItem.rank)}` : '미집계'}</td>
           <td style="padding:8px;border-bottom:1px solid #E5DFD3;">
-            <a href="/item/${escapeHtml(spec.slug)}" style="color:#1F2421;font-weight:600;">${escapeHtml(spec.name)}</a>
+            <a href="/item/${escapeHtml(e.product.slug)}" style="color:#1F2421;font-weight:600;">${escapeHtml(e.product.name)}</a>
           </td>
-          <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(spec.priceKrw > 0 ? formatKrw(spec.priceKrw) : '표준 기준')}</td>
-          <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(formatLimitText(spec))}</td>
+          <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(e.graduationText)}</td>
+          <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(costText)}</td>
+          <td style="padding:8px;border-bottom:1px solid #E5DFD3;">${escapeHtml(e.limitingDetail)}</td>
         </tr>`;
     })
     .join('');
@@ -266,31 +526,40 @@ function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands) {
       </p>
       <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px;">${escapeHtml(cat.label)} 졸업 시계 &amp; 하루당 비용 비교</h1>
       <p style="font-size:15px;line-height:1.6;color:#545B56;margin:0 0 16px;">
-        ${escapeHtml(cat.label)} 총 ${catProducts.length}개 모델(GenRank.com AI 추천 집계 ${(cat.rankings || []).length}개 포함)과 질병관리청 2017 성장도표를 대조해 실제 사용 가능 기간을 계산합니다.
+        ${escapeHtml(cat.label)} 총 ${catEvals.length}개 모델(GenRank.com AI 추천 집계 ${(cat.rankings || []).length}개 포함)을 기본 기준(${escapeHtml(DEFAULT_CHILD.label)})으로 계산했습니다.
         AI 인용 출처 ${escapeHtml(cat.citations?.totalCitations ?? 0)}건 중 공식 사용 한도 언급 비율은 ${Number(cat.citations?.mentionsLimitRatio ?? cat.limitMentionRatio ?? 0).toFixed(1)}%입니다.
       </p>
+      ${buildCategoryFactsHtml(cat.slug, catEvals)}
+      <h2 style="font-size:18px;margin:20px 0 8px;">모델별 예상 졸업 시점 &amp; 하루당 비용 (${escapeHtml(DEFAULT_CHILD.label)})</h2>
       <table style="width:100%;border-collapse:collapse;font-size:14px;text-align:left;">
         <thead>
           <tr style="border-bottom:1px solid #1F2421;">
             <th style="padding:8px;">AI 순위</th>
             <th style="padding:8px;">모델명</th>
-            <th style="padding:8px;">참고가</th>
-            <th style="padding:8px;">공식 사용 한도</th>
+            <th style="padding:8px;">예상 졸업 · 남은 개월</th>
+            <th style="padding:8px;">하루 비용</th>
+            <th style="padding:8px;">먼저 오는 기준</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
+      ${buildNextActionSummaryHtml()}
       ${buildSourceFooterHtml(snapshot.measurementWeek, cat.genrankUrl)}
     </main>`;
 }
 
-function buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap) {
+function buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap, kdca) {
+  const ev = evaluateProduct(product, rankingItem || null, kdca);
+
   const siblings = getCategoryProducts(product.categoryKey, limitsMap)
     .filter((p) => p.slug !== product.slug)
-    .slice(0, 5)
-    .map((spec) => {
-      const priceStr = spec.priceKrw > 0 ? ` (${formatKrw(spec.priceKrw)})` : '';
-      return `<li><a href="/item/${escapeHtml(spec.slug)}" style="color:#1B4332;">${escapeHtml(spec.name)}</a> — ${escapeHtml(formatLimitText(spec))}${escapeHtml(priceStr)}</li>`;
+    .map((spec) => evaluateProduct(spec, null, kdca))
+    .filter((s) => s.remainingMonths !== null && s.remainingMonths > Math.max(0, ev.remainingMonths ?? 0))
+    .sort((a, b) => (a.remainingMonths ?? 999) - (b.remainingMonths ?? 999))
+    .slice(0, 3)
+    .map((s) => {
+      const costStr = s.dailyCostKrw !== null ? ` · 하루 ${formatKrw(s.dailyCostKrw)}` : '';
+      return `<li><a href="/item/${escapeHtml(s.product.slug)}" style="color:#1B4332;font-weight:600;">${escapeHtml(s.product.name)}</a> — ${escapeHtml(s.graduationText)}${escapeHtml(costStr)}</li>`;
     })
     .join('');
 
@@ -315,20 +584,31 @@ function buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap) {
         }
       </p>
       <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px;">${escapeHtml(product.name)} 몇 달 더 쓰나요?</h1>
-      <p style="font-size:15px;line-height:1.6;color:#545B56;margin:0 0 16px;">
-        ${escapeHtml(product.brand)} ${escapeHtml(product.subType)} · ${escapeHtml(priceLabel)} · ${escapeHtml(formatLimitText(product))}
-      </p>
-      <p style="font-size:14px;line-height:1.6;color:#1F2421;margin:0 0 16px;">
-        ${escapeHtml(product.specNote || '')}
+
+      <section style="padding:18px;background:#FFFFFF;border:2px solid #1B4332;border-radius:10px;margin-bottom:18px;">
+        <p style="font-size:13px;color:#545B56;margin:0 0 6px;">기본 기준 계산 결과 (${escapeHtml(DEFAULT_CHILD.label)})</p>
+        <p style="font-size:22px;font-weight:700;color:#1B4332;margin:0 0 8px;">${escapeHtml(ev.graduationText)}</p>
+        <p style="font-size:14px;color:#1F2421;margin:0;line-height:1.7;">
+          ${escapeHtml(priceLabel)}
+          ${ev.dailyCostKrw !== null ? ` · 하루당 비용 약 <strong>${escapeHtml(formatKrw(ev.dailyCostKrw))}/일</strong>` : ''}
+          · ${escapeHtml(ev.limitingDetail)}
+          ${ev.sellDateText ? ` · 권장 정리·판매 준비 시점: <strong>${escapeHtml(ev.sellDateText)} 전후 (졸업 D-90)</strong>` : ''}
+        </p>
+      </section>
+
+      <p style="font-size:14px;line-height:1.6;color:#545B56;margin:0 0 16px;">
+        ${escapeHtml(product.brand)} ${escapeHtml(product.subType)} · 공식 기준: ${escapeHtml(formatLimitText(product))}
+        ${product.specNote ? ` · ${escapeHtml(product.specNote)}` : ''}
       </p>
       ${
         siblings
           ? `<section style="margin-top:20px;">
-              <h2 style="font-size:18px;margin:0 0 8px;">같은 카테고리 함께 비교할 항목</h2>
+              <h2 style="font-size:18px;margin:0 0 8px;">다음 단계 갈아타기 추천 (더 오래 쓰는 모델)</h2>
               <ul style="margin:0;padding-left:20px;line-height:1.8;font-size:14px;">${siblings}</ul>
             </section>`
           : ''
       }
+      ${buildNextActionSummaryHtml()}
       ${buildSourceFooterHtml(snapshot.measurementWeek, genrankUrl)}
     </main>`;
 }
@@ -396,6 +676,7 @@ function main() {
   }
 
   const template = fs.readFileSync(templatePath, 'utf-8');
+  const kdca = JSON.parse(fs.readFileSync(path.resolve('data/kdca-growth-2017.json'), 'utf-8'));
   const snapshot = JSON.parse(fs.readFileSync(path.resolve('data/genrank-snapshot.json'), 'utf-8'));
   const limitsData = JSON.parse(fs.readFileSync(path.resolve('data/product-limits.json'), 'utf-8'));
   const clothingBrandsData = JSON.parse(fs.readFileSync(path.resolve('data/clothing-brands.json'), 'utf-8'));
@@ -412,10 +693,10 @@ function main() {
   const carrierCount = getCategoryProducts('products-baby', limitsMap).length;
   const homeHtml = replaceMetaAndRoot(template, {
     title: '몇 달 더 쓰나요? — 아이 성장 졸업 시계',
-    description: `질병관리청 2017 소아청소년 성장도표와 GenRank.com AI 추천 데이터를 결합해 카시트·유모차 ${strollerCount}개, 아기띠 ${carrierCount}개, 유아동 의류 표준 호수(80~140호)의 착용 가능 기간을 계산하세요.`,
+    description: `질병관리청 2017 성장도표와 GenRank.com AI 추천 데이터를 결합해 카시트·유모차 ${strollerCount}개, 아기띠 ${carrierCount}개, 유아동 의류 표준 호수(80~140호)의 졸업 연월·남은 개월·하루 비용을 계산합니다.`,
     canonicalUrl: homeUrl,
     ogImage,
-    rootHtml: buildHomeBodyHtml(snapshot, limitsMap, clothingBrands),
+    rootHtml: buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca),
   });
   writePage('', homeHtml);
   sitemapUrls.push({ loc: homeUrl, priority: '1.0' });
@@ -432,18 +713,18 @@ function main() {
     const catTotalCount = getCategoryProducts(cat.slug, limitsMap).length;
     const title =
       cat.slug === 'products-baby-clothing'
-        ? `유아동 의류 표준 호수 계산기 (80~140호) | 몇 달 더 쓰나요?`
+        ? '유아동 의류 표준 호수 계산기 (80~140호) | 몇 달 더 쓰나요?'
         : `${cat.label} 졸업 시계 & 하루당 비용 비교 | 몇 달 더 쓰나요?`;
     const description =
       cat.slug === 'products-baby-clothing'
-        ? `한국 KS K 0051 표준 호수(80~140호)와 질병관리청 2017 성장도표로 착용 기간과 추천 호수를 확인하고, GenRank.com AI 추천 브랜드 후보군을 비교하세요.`
-        : `${cat.label} 총 ${catTotalCount}개 모델(GenRank.com AI 집계 ${(cat.rankings || []).length}개 포함)과 질병관리청 2017 성장도표를 비교해 우리 아이 실제 사용 가능 개월 수와 원/일 비용을 확인하세요. (측정 주: ${snapshot.measurementWeek})`;
+        ? '한국 KS K 0051 표준 호수(80~140호)와 질병관리청 2017 성장도표로 예상 착용 종료 시점과 추천 호수를 확인하고, GenRank.com AI 추천 브랜드 후보군을 비교하세요.'
+        : `${cat.label} 총 ${catTotalCount}개 모델과 질병관리청 2017 성장도표를 비교해 남아 14개월 기준 예상 졸업일·남은 개월 수·하루당 비용을 확인하세요. (측정 주: ${snapshot.measurementWeek})`;
     const html = replaceMetaAndRoot(template, {
       title,
       description,
       canonicalUrl,
       ogImage,
-      rootHtml: buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands),
+      rootHtml: buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands, kdca),
     });
     writePage(route, html);
     sitemapUrls.push({ loc: canonicalUrl, priority: '0.9' });
@@ -453,21 +734,21 @@ function main() {
   for (const product of Object.values(limitsMap)) {
     const route = `/item/${product.slug}`;
     const canonicalUrl = `${SITE_URL}${route}`;
-    const limitSummary = formatLimitText(product);
-    const title = `${product.name} 몇 달 더 쓰나요? (${limitSummary})`;
-    const description =
-      product.priceKrw > 0
-        ? `${product.brand} ${product.name} (${product.subType}) 공식 사용 한도와 참고가 ${formatKrw(product.priceKrw)} 기준, 우리 아이 성장곡선 교차점과 졸업 예상 월령을 계산하세요.`
-        : `${product.name} (${product.subType}) 한국 KS K 0051 표준 기준, 우리 아이 성장곡선 교차점과 예상 착용 종료 시점을 계산하세요.`;
     const cat = categoryBySlug.get(product.categoryKey);
     const rankingItem = rankingBySlug.get(product.slug);
+    const ev = evaluateProduct(product, rankingItem || null, kdca);
+    const title = `${product.name} 몇 달 더 쓰나요? (${ev.graduationText})`;
+    const description =
+      product.priceKrw > 0 && ev.dailyCostKrw !== null
+        ? `${product.name} 기본 기준(남아 14개월 · 79.5cm · 10.6kg) ${ev.graduationText} · 하루 약 ${formatKrw(ev.dailyCostKrw)} · ${ev.limitingDetail}.`
+        : `${product.name} (${product.subType}) 기본 기준 예상 착용 종료: ${ev.graduationText} (${formatLimitText(product)}).`;
 
     const html = replaceMetaAndRoot(template, {
       title,
       description,
       canonicalUrl,
       ogImage,
-      rootHtml: buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap),
+      rootHtml: buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap, kdca),
     });
     writePage(route, html);
     sitemapUrls.push({ loc: canonicalUrl, priority: '0.8' });
@@ -498,7 +779,7 @@ Sitemap: ${SITE_URL}/sitemap.xml
 `;
   fs.writeFileSync(path.join(DIST_DIR, 'robots.txt'), robotsTxt, 'utf-8');
 
-  console.log(`[prerender] 완료: SITE_URL=${SITE_URL}, 총 ${sitemapUrls.length}개 정적 HTML 페이지 + sitemap.xml + robots.txt 생성`);
+  console.log(`[prerender] 완료: SITE_URL=${SITE_URL}, 총 ${sitemapUrls.length}개 정적 HTML 페이지(실계산 결과 포함) + sitemap.xml + robots.txt 생성`);
 }
 
 main();

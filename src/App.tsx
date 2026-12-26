@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Bookmark, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronDown, ArrowUpRight, Bookmark, RefreshCw, Search, X } from 'lucide-react';
 import kdcaFallback from '../data/kdca-growth-2017.json';
 import limitsFallback from '../data/product-limits.json';
 import snapshotFallback from '../data/genrank-snapshot.json';
@@ -10,10 +10,19 @@ import { ClothingSizeView } from './components/ClothingSizeView';
 import { CompareAndLogDrawer } from './components/CompareAndLogDrawer';
 import { GenRankInsightsPanel } from './components/GenRankInsightsPanel';
 import { GraduationVerdictBanner } from './components/GraduationVerdictBanner';
+import { NextActionCard } from './components/NextActionCard';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ProductRankList, type SortMode } from './components/ProductRankList';
 import { InsightBanner } from './components/InsightBanner';
-import { ApiErrorState, EmptySearchState, LoadingSkeleton } from './components/StateViews';
+import { ThreeKeyFactsCard } from './components/ThreeKeyFactsCard';
+import {
+  ApiErrorState,
+  EmptyCategoryState,
+  EmptySearchState,
+  FallbackSnapshotBanner,
+  LoadingSkeleton,
+  SlowLoadingBanner,
+} from './components/StateViews';
 import {
   ageMonthsToBirthDate,
   estimatePercentile,
@@ -21,6 +30,7 @@ import {
   rankProductsWithReversal,
 } from './lib/growth';
 import { downloadGraduationIcs } from './lib/ics';
+import { parseShareQueryFromWindow } from './lib/shareUrl';
 import {
   loadCompareSlugs,
   loadGrowthLogs,
@@ -72,23 +82,36 @@ export default function App() {
   const limitsData = limitsFallback as ProductLimitsDataset;
   const clothingBrands = clothingBrandsFallback as ClothingBrandsDataset;
 
+  const shareQuery = useMemo(() => parseShareQueryFromWindow(), []);
   const initialRoute = useMemo(() => parseInitialRoute(), []);
 
   const [snapshot, setSnapshot] = useState<GenRankSnapshot>(snapshotFallback as GenRankSnapshot);
   const [snapshotMeta, setSnapshotMeta] = useState<SnapshotMeta | null>(null);
   const [dataSourceMode, setDataSourceMode] = useState<'live' | 'snapshot'>('snapshot');
   const [loading, setLoading] = useState<boolean>(false);
+  const [slowLoading, setSlowLoading] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [fallbackBannerReason, setFallbackBannerReason] = useState<string | null>(null);
 
-  const [activeCategorySlug, setActiveCategorySlug] = useState<string>(initialRoute.categorySlug);
+  const [activeCategorySlug, setActiveCategorySlug] = useState<string>(
+    shareQuery.categorySlug && !initialRoute.itemSlug
+      ? shareQuery.categorySlug
+      : initialRoute.categorySlug
+  );
   const [detailItemSlug, setDetailItemSlug] = useState<string | null>(initialRoute.itemSlug);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(
+    !initialRoute.itemSlug ? shareQuery.itemSlug : null
+  );
 
-  const [child, setChild] = useState<ChildProfile>(() => loadSavedChildProfile() ?? DEFAULT_CHILD);
+  const [child, setChild] = useState<ChildProfile>(() => {
+    const base = loadSavedChildProfile() ?? DEFAULT_CHILD;
+    return shareQuery.child ? { ...base, ...shareQuery.child } : base;
+  });
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortMode, setSortMode] = useState<SortMode>('dailyCost');
   const [chartTab, setChartTab] = useState<ChartTabId>('curve');
   const [showAllProducts, setShowAllProducts] = useState<boolean>(false);
+  const [isRankListOpen, setIsRankListOpen] = useState<boolean>(false);
 
   const [compareSlugs, setCompareSlugs] = useState<string[]>(() => loadCompareSlugs());
   const [growthLogs, setGrowthLogs] = useState<GrowthLogEntry[]>(() => loadGrowthLogs());
@@ -98,13 +121,17 @@ export default function App() {
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 2400);
+    window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 2800);
   };
 
   // Load latest snapshot via /api/snapshot (keeps local snapshot seamlessly if offline)
   const fetchSnapshot = async (simulateError = false) => {
     setLoading(true);
+    setSlowLoading(false);
     setApiError(null);
+    const slowTimer = window.setTimeout(() => {
+      setSlowLoading(true);
+    }, 2000);
     try {
       const qs = simulateError ? '?simulate=error' : '';
       const res = await fetch(`/api/snapshot${qs}`, { cache: 'no-store' });
@@ -122,15 +149,22 @@ export default function App() {
           (meta?.liveRankingsCount ?? 0) > 0 &&
           Boolean(payload.data.liveRankings && Object.keys(payload.data.liveRankings).length > 0);
         setDataSourceMode(hasLiveRankings ? 'live' : 'snapshot');
+        setFallbackBannerReason(hasLiveRankings ? null : (meta?.fallbackReason ?? 'snapshot'));
+      } else {
+        setDataSourceMode('snapshot');
+        setFallbackBannerReason('empty_response');
       }
     } catch (err) {
       if (simulateError) {
         setApiError(err instanceof Error ? err.message : '실시간 API 연결에 실패했습니다.');
       } else {
-        // Silent graceful fallback to bundled weekly snapshot
+        // Silent graceful fallback to bundled weekly snapshot with visible banner
         setDataSourceMode('snapshot');
+        setFallbackBannerReason('network_error');
       }
     } finally {
+      window.clearTimeout(slowTimer);
+      setSlowLoading(false);
       setLoading(false);
     }
   };
@@ -172,6 +206,13 @@ export default function App() {
   useEffect(() => {
     saveChildProfile(child);
   }, [child]);
+
+  // Auto-open full product list whenever user searches
+  useEffect(() => {
+    if (searchQuery.trim().length > 0) {
+      setIsRankListOpen(true);
+    }
+  }, [searchQuery]);
 
   const activeCategory = useMemo(() => {
     return (
@@ -405,12 +446,42 @@ export default function App() {
 
   const handleDownloadIcs = (result: ProductGraduationResult) => {
     const ok = downloadGraduationIcs(result);
-    showToast(ok ? '졸업 30일 전 일정 파일을 내려받았습니다. 열어서 캘린더에 추가하세요.' : '한도 정보가 없어 일정을 만들 수 없습니다.');
+    showToast(
+      ok
+        ? '졸업일 + D-90 판매 타이밍 알림 2건이 담긴 일정(.ics)을 내려받았습니다.'
+        : '한도 정보가 없어 일정을 만들 수 없습니다.'
+    );
   };
 
   const handleSaveGrowthLog = () => {
     const heightPct = estimatePercentile(kdca.heightCm[child.sex], child.ageMonths, child.heightCm);
     const weightPct = estimatePercentile(kdca.weightKg[child.sex], child.ageMonths, child.weightKg);
+    const prev = growthLogs[0] ?? null;
+    const heightDiffCm = prev ? Math.round((child.heightCm - prev.heightCm) * 10) / 10 : undefined;
+    const weightDiffKg = prev ? Math.round((child.weightKg - prev.weightKg) * 10) / 10 : undefined;
+
+    let graduationShiftMonths: number | undefined;
+    let trackedProductName: string | undefined;
+    if (prev && selectedResult && selectedResult.spec.specStatus === 'registered') {
+      const oldEval = evaluateProductGraduation(
+        selectedResult.item,
+        selectedResult.spec,
+        {
+          sex: prev.sex,
+          ageMonths: prev.ageMonths,
+          birthDate: ageMonthsToBirthDate(prev.ageMonths),
+          heightCm: prev.heightCm,
+          weightKg: prev.weightKg,
+        },
+        kdca
+      );
+      if (oldEval.remainingMonths !== null && selectedResult.remainingMonths !== null) {
+        graduationShiftMonths =
+          Math.round((selectedResult.remainingMonths - oldEval.remainingMonths) * 10) / 10;
+        trackedProductName = selectedResult.spec.name.split(' (')[0];
+      }
+    }
+
     const entry: GrowthLogEntry = {
       id: `${Date.now()}`,
       recordedAt: new Date().toISOString(),
@@ -421,17 +492,39 @@ export default function App() {
       heightPercentile: heightPct,
       weightPercentile: weightPct,
       memo: '',
+      heightDiffCm,
+      weightDiffKg,
+      graduationShiftMonths,
+      trackedProductName,
     };
     const next = [entry, ...growthLogs].slice(0, 30);
     setGrowthLogs(next);
     saveGrowthLogs(next);
     setJustSavedLog(true);
-    showToast('우리 아이 성장 기록을 이 브라우저에 저장했습니다.');
+
+    if (prev) {
+      const parts = ['성장 기록 저장'];
+      if (heightDiffCm !== undefined && heightDiffCm !== 0) {
+        parts.push(`키 ${heightDiffCm > 0 ? `+${heightDiffCm}` : heightDiffCm}cm`);
+      }
+      if (weightDiffKg !== undefined && weightDiffKg !== 0) {
+        parts.push(`몸무게 ${weightDiffKg > 0 ? `+${weightDiffKg}` : weightDiffKg}kg`);
+      }
+      if (graduationShiftMonths !== undefined && graduationShiftMonths !== 0) {
+        parts.push(
+          `예상 졸업일 ${graduationShiftMonths > 0 ? `+${graduationShiftMonths}` : graduationShiftMonths}개월 바뀌었어요`
+        );
+      }
+      showToast(parts.join(' · '));
+    } else {
+      showToast('첫 성장 기록을 저장했습니다. 다음 기록부터 졸업일 변화를 비교합니다.');
+    }
     window.setTimeout(() => setJustSavedLog(false), 2000);
   };
 
   const handleJumpToBetterValue = (slug: string) => {
     setSelectedSlug(slug);
+    setIsRankListOpen(true);
     const targetIdx = categoryResults.findIndex((r) => r.item.slug === slug);
     if (targetIdx >= 3) {
       setShowAllProducts(true);
@@ -441,7 +534,7 @@ export default function App() {
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    }, 60);
+    }, 80);
   };
 
   const handleSelectProductAndScroll = (slug: string) => {
@@ -611,7 +704,7 @@ export default function App() {
               justSavedLog={justSavedLog}
             />
 
-            {/* Main content states: Error / Loading / Data */}
+            {/* Main content states: Error / Loading / Fallback / Empty / Data */}
             {apiError ? (
               <ApiErrorState
                 message={apiError}
@@ -619,123 +712,189 @@ export default function App() {
                 onUseSnapshot={() => {
                   setApiError(null);
                   setDataSourceMode('snapshot');
+                  setFallbackBannerReason('manual_snapshot');
                 }}
               />
             ) : loading ? (
-              <LoadingSkeleton />
+              <div className="space-y-3">
+                {slowLoading && <SlowLoadingBanner />}
+                <LoadingSkeleton />
+              </div>
             ) : activeCategory ? (
               <div className="space-y-4">
-                <GraduationVerdictBanner
-                  result={selectedResult}
-                  productOptions={allCategoryProducts}
-                  onSelectProduct={setSelectedSlug}
-                />
-
-                <ChartsTabCard
-                  activeTab={chartTab}
-                  onChangeTab={setChartTab}
-                  isClothing={activeCategory.slug === 'products-baby-clothing'}
-                  kdca={kdca}
-                  child={child}
-                  selectedResult={selectedResult}
-                  allResults={allCategoryProducts}
-                  recommendedClothingSlug={recommendedClothingSlug}
-                  onSelectProduct={setSelectedSlug}
-                />
-
-                {activeCategory.slug === 'products-baby-clothing' ? (
-                  <ClothingSizeView
-                    category={activeCategory}
-                    sizeResults={allCategoryProducts}
-                    recommendedSlug={recommendedClothingSlug}
-                    selectedSlug={selectedResult?.item.slug ?? null}
-                    onSelectSize={handleSelectProductAndScroll}
-                    onDownloadIcs={handleDownloadIcs}
-                    child={child}
-                    clothingBrands={clothingBrands}
-                    liveBrands={liveClothingBrands}
-                    liveWeekStart={snapshot.liveRankings?.['products-baby-clothing']?.weekStart ?? snapshotMeta?.weekStart ?? null}
-                    measurementWeek={snapshot.measurementWeek}
-                    engines={snapshot.engines}
+                {fallbackBannerReason && (
+                  <FallbackSnapshotBanner
+                    measurementWeek={snapshotMeta?.weekStart ?? snapshot.measurementWeek}
+                    reason={fallbackBannerReason}
+                    onRetry={() => void fetchSnapshot(false)}
                   />
+                )}
+
+                {allCategoryProducts.length === 0 ? (
+                  <EmptyCategoryState onRetry={() => void fetchSnapshot(false)} />
                 ) : (
                   <>
-                    <InsightBanner
+                    <GraduationVerdictBanner
+                      result={selectedResult}
+                      productOptions={allCategoryProducts}
+                      onSelectProduct={setSelectedSlug}
+                    />
+
+                    <ChartsTabCard
+                      activeTab={chartTab}
+                      onChangeTab={setChartTab}
+                      isClothing={activeCategory.slug === 'products-baby-clothing'}
+                      kdca={kdca}
+                      child={child}
+                      selectedResult={selectedResult}
+                      allResults={allCategoryProducts}
+                      recommendedClothingSlug={recommendedClothingSlug}
+                      onSelectProduct={setSelectedSlug}
+                    />
+
+                    <ThreeKeyFactsCard
                       category={activeCategory}
                       results={allCategoryProducts}
+                      selectedResult={selectedResult}
                       measurementWeek={
                         snapshot.liveRankings?.[activeCategory.slug]?.weekStart ??
                         snapshotMeta?.weekStart ??
                         snapshot.measurementWeek
                       }
                       isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
-                      onJumpToBetterValue={handleJumpToBetterValue}
+                      onSelectProduct={handleSelectProductAndScroll}
                     />
 
-                    {/* Standalone search bar placed directly above product list */}
-                    <div className="bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl p-3 sm:p-4">
-                      <div className="relative">
-                        <Search
-                          className="w-4 h-4 text-[#6E746F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                          strokeWidth={1.6}
-                        />
-                        <input
-                          id="product-search-input"
-                          type="search"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="모델·브랜드 검색 (예: 요요, 클라우드, 브라이택스)"
-                          aria-label="모델 또는 브랜드 검색"
-                          className="w-full min-h-[44px] pl-9 pr-10 bg-[#FBF8F3] border border-[#D2C9B8] rounded-lg text-sm text-[#1F2421] placeholder:text-[#868C87]"
-                        />
-                        {searchQuery && (
-                          <button
-                            type="button"
-                            aria-label="검색어 지우기"
-                            onClick={() => setSearchQuery('')}
-                            className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
-                          >
-                            <X className="w-4 h-4" strokeWidth={1.6} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                    <NextActionCard
+                      result={selectedResult}
+                      allCategoryProducts={allCategoryProducts}
+                      child={child}
+                      categorySlug={activeCategory.slug}
+                      onSelectProduct={handleSelectProductAndScroll}
+                      onDownloadIcs={handleDownloadIcs}
+                      onNotify={showToast}
+                    />
 
-                    {categoryResults.length === 0 ? (
-                      <EmptySearchState query={searchQuery} onReset={() => setSearchQuery('')} />
-                    ) : (
-                      <ProductRankList
-                        results={categoryResults}
-                        sortMode={sortMode}
-                        onChangeSort={setSortMode}
+                    {activeCategory.slug === 'products-baby-clothing' ? (
+                      <ClothingSizeView
+                        category={activeCategory}
+                        sizeResults={allCategoryProducts}
+                        recommendedSlug={recommendedClothingSlug}
                         selectedSlug={selectedResult?.item.slug ?? null}
-                        onSelectProduct={handleSelectProductAndScroll}
-                        compareSlugs={compareSlugs}
-                        onToggleCompare={toggleCompare}
+                        onSelectSize={handleSelectProductAndScroll}
                         onDownloadIcs={handleDownloadIcs}
-                        onShowAlternatives={handleShowAlternatives}
-                        onOpenDetail={navigateToDetail}
-                        showAll={showAllProducts}
-                        onToggleShowAll={() => setShowAllProducts((prev) => !prev)}
-                        isSearching={searchQuery.trim().length > 0}
+                        child={child}
+                        clothingBrands={clothingBrands}
+                        liveBrands={liveClothingBrands}
+                        liveWeekStart={
+                          snapshot.liveRankings?.['products-baby-clothing']?.weekStart ??
+                          snapshotMeta?.weekStart ??
+                          null
+                        }
+                        measurementWeek={snapshot.measurementWeek}
+                        engines={snapshot.engines}
                       />
+                    ) : (
+                      <div className="space-y-3">
+                        <InsightBanner
+                          category={activeCategory}
+                          results={allCategoryProducts}
+                          measurementWeek={
+                            snapshot.liveRankings?.[activeCategory.slug]?.weekStart ??
+                            snapshotMeta?.weekStart ??
+                            snapshot.measurementWeek
+                          }
+                          isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
+                          onJumpToBetterValue={handleJumpToBetterValue}
+                        />
+
+                        <details
+                          open={isRankListOpen}
+                          onToggle={(e) => setIsRankListOpen(e.currentTarget.open)}
+                          className="group bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl overflow-hidden"
+                        >
+                          <summary className="list-none flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer hover:bg-[#FBF8F3] transition-colors">
+                            <div className="min-w-0">
+                              <span className="text-sm font-bold text-[#1F2421]">
+                                전체 제품 비교 · 원본 AI 순위 목록 ({allCategoryProducts.length}개)
+                              </span>
+                              <span className="block sm:inline sm:ml-2 text-[11px] text-[#545B56]">
+                                검색 · 정렬 · 비교함 담기
+                              </span>
+                            </div>
+                            <ChevronDown
+                              className="w-4 h-4 text-[#545B56] shrink-0 transition-transform group-open:rotate-180"
+                              strokeWidth={1.8}
+                            />
+                          </summary>
+
+                          <div className="border-t border-[#E5DFD3] p-3 sm:p-4 space-y-3 bg-[#FBF8F3]/40">
+                            {/* Search bar placed inside collapsible full product list */}
+                            <div className="relative">
+                              <Search
+                                className="w-4 h-4 text-[#6E746F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                                strokeWidth={1.6}
+                              />
+                              <input
+                                id="product-search-input"
+                                type="search"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="모델·브랜드 검색 (예: 요요, 클라우드, 브라이택스)"
+                                aria-label="모델 또는 브랜드 검색"
+                                className="w-full min-h-[44px] pl-9 pr-10 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-sm text-[#1F2421] placeholder:text-[#868C87]"
+                              />
+                              {searchQuery && (
+                                <button
+                                  type="button"
+                                  aria-label="검색어 지우기"
+                                  onClick={() => setSearchQuery('')}
+                                  className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
+                                >
+                                  <X className="w-4 h-4" strokeWidth={1.6} />
+                                </button>
+                              )}
+                            </div>
+
+                            {categoryResults.length === 0 ? (
+                              <EmptySearchState query={searchQuery} onReset={() => setSearchQuery('')} />
+                            ) : (
+                              <ProductRankList
+                                results={categoryResults}
+                                sortMode={sortMode}
+                                onChangeSort={setSortMode}
+                                selectedSlug={selectedResult?.item.slug ?? null}
+                                onSelectProduct={handleSelectProductAndScroll}
+                                compareSlugs={compareSlugs}
+                                onToggleCompare={toggleCompare}
+                                onDownloadIcs={handleDownloadIcs}
+                                onShowAlternatives={handleShowAlternatives}
+                                onOpenDetail={navigateToDetail}
+                                showAll={showAllProducts}
+                                onToggleShowAll={() => setShowAllProducts((prev) => !prev)}
+                                isSearching={searchQuery.trim().length > 0}
+                              />
+                            )}
+                          </div>
+                        </details>
+                      </div>
                     )}
+
+                    <GenRankInsightsPanel
+                      category={activeCategory}
+                      engines={snapshot.engines}
+                      measurementWeek={snapshot.measurementWeek}
+                      hasSnapshotFallbackDetails={dataSourceMode === 'live'}
+                      labelOverrides={
+                        activeCategory.slug === 'products-baby-clothing'
+                          ? Object.fromEntries(
+                              Object.values(clothingBrands.brands).map((b) => [b.slug, b.brandName])
+                            )
+                          : undefined
+                      }
+                    />
                   </>
                 )}
-
-                <GenRankInsightsPanel
-                  category={activeCategory}
-                  engines={snapshot.engines}
-                  measurementWeek={snapshot.measurementWeek}
-                  hasSnapshotFallbackDetails={dataSourceMode === 'live'}
-                  labelOverrides={
-                    activeCategory.slug === 'products-baby-clothing'
-                      ? Object.fromEntries(
-                          Object.values(clothingBrands.brands).map((b) => [b.slug, b.brandName])
-                        )
-                      : undefined
-                  }
-                />
               </div>
             ) : null}
           </>
