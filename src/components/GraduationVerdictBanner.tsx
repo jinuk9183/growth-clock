@@ -1,17 +1,22 @@
 import { ArrowUpRight } from 'lucide-react';
 import { formatKrw, formatShortDate } from '../lib/growth';
+import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { ProductGraduationResult } from '../types';
 
 interface GraduationVerdictBannerProps {
   result: ProductGraduationResult | null;
   productOptions: ProductGraduationResult[];
   onSelectProduct: (slug: string) => void;
+  measurementWeekLabel: string;
+  categoryGenrankUrl: string;
 }
 
 export function GraduationVerdictBanner({
   result,
   productOptions,
   onSelectProduct,
+  measurementWeekLabel,
+  categoryGenrankUrl,
 }: GraduationVerdictBannerProps) {
   if (!result) return null;
 
@@ -80,7 +85,7 @@ export function GraduationVerdictBanner({
               id="quick-product-select"
               value={result.item.slug}
               onChange={(e) => onSelectProduct(e.target.value)}
-              className="min-h-[36px] min-w-0 flex-1 sm:flex-none max-w-full sm:max-w-[280px] px-2.5 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-xs sm:text-sm font-medium text-[#1F2421] truncate cursor-pointer"
+              className="min-h-[44px] min-w-0 flex-1 sm:flex-none max-w-full sm:max-w-[280px] px-2.5 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-xs sm:text-sm font-medium text-[#1F2421] truncate cursor-pointer"
             >
               {productOptions.map((opt) => (
                 <option key={opt.item.slug} value={opt.item.slug}>
@@ -102,23 +107,29 @@ export function GraduationVerdictBanner({
         {verdictLine}
       </h2>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium tabular-nums">
-        <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs font-medium tabular-nums">
+        <span className="inline-flex items-center min-h-[36px] px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
           종료 사유: {result.limitingDetail}
         </span>
 
         {isClothingSize ? (
           <>
-            <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
+            <span className="inline-flex items-center min-h-[36px] px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
               기준: KS K 0051 (신장 ±5cm · 체중 참고)
             </span>
-            <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332]">
-              아래 GenRank 추천 브랜드 참고
-            </span>
+            <a
+              href={resolveGenRankUrl(result.spec.categoryKey, categoryGenrankUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332] hover:underline break-keep"
+            >
+              <span>GenRank 의류 출처 ({measurementWeekLabel})</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+            </a>
           </>
         ) : (
           <>
-            <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
+            <span className="inline-flex items-center min-h-[36px] px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1F2421]">
               {result.dailyCostKrw !== null
                 ? `하루 ${formatKrw(result.dailyCostKrw)}`
                 : '하루 비용 산출 불가'}
@@ -126,21 +137,27 @@ export function GraduationVerdictBanner({
 
             {result.item.rank !== null ? (
               <a
-                href={result.item.genrankUrl}
+                href={resolveGenRankUrl(result.spec.categoryKey, result.item.genrankUrl || categoryGenrankUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332] hover:underline"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#1B4332] hover:underline"
               >
                 <span>
                   AI #{result.item.rank}
-                  {result.item.aiScore > 0 ? ` (${result.item.aiScore.toFixed(1)}점)` : ''}
+                  {result.item.aiScore > 0 ? ` (${result.item.aiScore.toFixed(1)}점)` : ''} · GenRank 출처 ({measurementWeekLabel})
                 </span>
-                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
               </a>
             ) : (
-              <span className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#6E746F]">
-                AI 미집계 · 공식 스펙
-              </span>
+              <a
+                href={resolveGenRankUrl(result.spec.categoryKey, categoryGenrankUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-md bg-[#FFFFFF] border border-[#E5DFD3] text-[#545B56] hover:text-[#1B4332] hover:underline"
+              >
+                <span>AI 미집계 · GenRank 카테고리 ({measurementWeekLabel})</span>
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+              </a>
             )}
           </>
         )}

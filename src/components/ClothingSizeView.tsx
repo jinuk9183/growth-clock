@@ -1,5 +1,6 @@
 import { ArrowUpRight, CalendarPlus, Check } from 'lucide-react';
 import { formatShortDate } from '../lib/growth';
+import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type {
   ChildProfile,
   ClothingBrandMeta,
@@ -28,6 +29,7 @@ interface ClothingSizeViewProps {
   liveBrands?: LiveClothingBrandEntry[] | null;
   liveWeekStart?: string | null;
   measurementWeek: string;
+  measurementWeekLabel?: string;
   engines: string[];
 }
 
@@ -50,8 +52,11 @@ export function ClothingSizeView({
   liveBrands = null,
   liveWeekStart = null,
   measurementWeek,
+  measurementWeekLabel,
   engines,
 }: ClothingSizeViewProps) {
+  const weekDisplay = liveWeekStart ?? measurementWeekLabel ?? measurementWeek;
+  const clothingCategoryUrl = resolveGenRankUrl('products-baby-clothing', category.genrankUrl);
   const orderedSizes = [...sizeResults].sort(
     (a, b) => extractSizeNumber(a.item.slug) - extractSizeNumber(b.item.slug)
   );
@@ -258,8 +263,8 @@ export function ClothingSizeView({
           <div>
             <p className="text-xs text-[#545B56] tabular-nums mb-0.5">
               {liveBrands && liveBrands.length > 0
-                ? `GenRank v2 라이브 (${liveWeekStart ?? measurementWeek} 기준) · 출처: GenRank.com (유아동 의류)`
-                : `측정 주 ${measurementWeek} · 출처: GenRank.com (유아동 의류)`}
+                ? `GenRank v2 라이브 (${weekDisplay} 기준) · 출처: GenRank.com (유아동 의류)`
+                : `측정 주 ${weekDisplay} · 출처: GenRank.com (유아동 의류)`}
             </p>
             <h2 className="text-lg sm:text-xl font-semibold text-[#1F2421] tracking-tight break-keep">
               {selectedSize
@@ -269,13 +274,13 @@ export function ClothingSizeView({
           </div>
 
           <a
-            href={category.genrankUrl}
+            href={clothingCategoryUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#1B4332] hover:underline whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 min-h-[44px] text-xs font-medium text-[#1B4332] hover:underline whitespace-nowrap shrink-0"
           >
-            <span>GenRank 원문 보기</span>
-            <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span>GenRank 의류 출처 ({weekDisplay})</span>
+            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
           </a>
         </div>
 
@@ -411,15 +416,15 @@ export function ClothingSizeView({
                 </div>
 
                 {/* Links footer */}
-                <div className="pt-2.5 border-t border-[#F0EBE1] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="pt-2 border-t border-[#F0EBE1] flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
                   <a
-                    href={item.genrankUrl}
+                    href={resolveGenRankUrl('products-baby-clothing', item.genrankUrl || clothingCategoryUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 font-medium text-[#1B4332] hover:underline whitespace-nowrap"
+                    className="inline-flex items-center gap-0.5 min-h-[44px] font-medium text-[#1B4332] hover:underline whitespace-nowrap"
                   >
-                    <span>GenRank 원문 #{item.rank}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>GenRank 출처 #{item.rank} ({weekDisplay})</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
                   </a>
 
                   {meta?.officialSizeUrl ? (
@@ -427,10 +432,10 @@ export function ClothingSizeView({
                       href={meta.officialSizeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-0.5 text-[#545B56] hover:text-[#1B4332] hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-0.5 min-h-[44px] text-[#545B56] hover:text-[#1B4332] hover:underline whitespace-nowrap"
                     >
                       <span>{meta.officialSizeLabel ?? '공식 사이즈 가이드'}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
                     </a>
                   ) : (
                     <span className="text-[#868C87]">공식 통합 사이즈표 미등록</span>

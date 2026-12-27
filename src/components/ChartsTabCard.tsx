@@ -1,7 +1,8 @@
-import { BarChart3, CalendarRange, TrendingUp } from 'lucide-react';
+import { ArrowUpRight, BarChart3, CalendarRange, TrendingUp } from 'lucide-react';
 import { GrowthCurveChart } from './GrowthCurveChart';
 import { LifespanTimelineChart } from './LifespanTimelineChart';
 import { ValueScatterChart } from './ValueScatterChart';
+import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { ChildProfile, KdcaGrowthDataset, ProductGraduationResult } from '../types';
 
 export type ChartTabId = 'curve' | 'timeline' | 'scatter';
@@ -16,6 +17,9 @@ interface ChartsTabCardProps {
   allResults: ProductGraduationResult[];
   recommendedClothingSlug?: string | null;
   onSelectProduct: (slug: string) => void;
+  categoryLabel: string;
+  categoryGenrankUrl: string;
+  measurementWeekLabel: string;
 }
 
 export function ChartsTabCard({
@@ -28,6 +32,9 @@ export function ChartsTabCard({
   allResults,
   recommendedClothingSlug = null,
   onSelectProduct,
+  categoryLabel,
+  categoryGenrankUrl,
+  measurementWeekLabel,
 }: ChartsTabCardProps) {
   const tabs: Array<{ id: ChartTabId; label: string; icon: typeof TrendingUp }> = isClothing
     ? [
@@ -119,6 +126,28 @@ export function ChartsTabCard({
             embedded
           />
         )}
+      </div>
+
+      {/* Unified chart source footer */}
+      <div className="px-3.5 py-2 sm:px-5 border-t border-[#EFEAE0] bg-[#FBF8F3]/60 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#545B56] tabular-nums">
+        <a
+          href={resolveGenRankUrl(selectedResult?.spec.categoryKey, categoryGenrankUrl)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[32px] font-medium text-[#1B4332] hover:underline break-keep"
+        >
+          <span>GenRank {categoryLabel} 출처 ({measurementWeekLabel})</span>
+          <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+        </a>
+        <a
+          href="https://www.data.go.kr/data/15076588/fileData.do"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[32px] text-[#545B56] hover:text-[#1B4332] hover:underline"
+        >
+          <span>질병관리청 2017 성장도표</span>
+          <ArrowUpRight className="w-3 h-3 shrink-0" strokeWidth={1.6} />
+        </a>
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Bookmark, CalendarPlus, Check } from 'lucide-react';
 import { formatKoreanAge, formatKrw, formatShortDate } from '../lib/growth';
+import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { ChildProfile, KdcaGrowthDataset, ProductGraduationResult } from '../types';
 import { GrowthCurveChart } from './GrowthCurveChart';
 
@@ -9,6 +10,8 @@ interface ProductDetailViewProps {
   child: ChildProfile;
   kdca: KdcaGrowthDataset;
   isCompared: boolean;
+  measurementWeekLabel: string;
+  categoryGenrankUrl: string;
   onBack: () => void;
   onToggleCompare: (slug: string) => void;
   onDownloadIcs: (result: ProductGraduationResult) => void;
@@ -21,6 +24,8 @@ export function ProductDetailView({
   child,
   kdca,
   isCompared,
+  measurementWeekLabel,
+  categoryGenrankUrl,
   onBack,
   onToggleCompare,
   onDownloadIcs,
@@ -45,16 +50,24 @@ export function ProductDetailView({
           <span aria-hidden="true">·</span>
           {result.item.rank !== null ? (
             <a
-              href={result.item.genrankUrl}
+              href={resolveGenRankUrl(result.spec.categoryKey, result.item.genrankUrl || categoryGenrankUrl)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 text-[#1B4332] hover:underline"
+              className="inline-flex items-center gap-0.5 min-h-[44px] text-[#1B4332] font-medium hover:underline tabular-nums"
             >
-              <span>GenRank AI #{result.item.rank}</span>
-              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>GenRank AI #{result.item.rank} · 출처 ({measurementWeekLabel})</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
             </a>
           ) : (
-            <span className="text-[#6E746F]">AI 미집계 · 공식 스펙 비교</span>
+            <a
+              href={resolveGenRankUrl(result.spec.categoryKey, categoryGenrankUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 min-h-[44px] text-[#545B56] hover:text-[#1B4332] hover:underline tabular-nums"
+            >
+              <span>AI 미집계 · GenRank 카테고리 ({measurementWeekLabel})</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+            </a>
           )}
         </div>
 
@@ -100,8 +113,17 @@ export function ProductDetailView({
             <strong className="text-[#1F2421]">공식 사용 한도:</strong>{' '}
             {result.spec.specNote}
           </p>
-          <p className="text-xs text-[#6E746F]">
-            성장 기준 출처:{' '}
+          <p className="text-xs text-[#6E746F] leading-relaxed">
+            AI 순위 출처:{' '}
+            <a
+              href={resolveGenRankUrl(result.spec.categoryKey, result.item.genrankUrl || categoryGenrankUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline text-[#1B4332]"
+            >
+              GenRank.com ({measurementWeekLabel})
+            </a>
+            {' · '}성장 기준 출처:{' '}
             <a
               href="https://www.data.go.kr/data/15076588/fileData.do"
               target="_blank"
@@ -143,7 +165,7 @@ export function ProductDetailView({
               className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium rounded-lg border border-[#D2C9B8] bg-[#FFFFFF] text-[#1F2421] hover:bg-[#F4EFE6] cursor-pointer"
             >
               <CalendarPlus className="w-4 h-4" strokeWidth={1.6} />
-              <span>졸업 30일 전 일정 추가</span>
+              <span>졸업일·D-90 알림 저장 (.ics)</span>
             </button>
           )}
         </div>

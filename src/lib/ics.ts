@@ -1,4 +1,5 @@
 import type { ProductGraduationResult } from '../types';
+import { resolveGenRankUrl } from './genrankLinks';
 
 function formatIcsDate(date: Date): string {
   const y = date.getUTCFullYear();
@@ -59,9 +60,7 @@ export function downloadGraduationIcs(result: ProductGraduationResult): boolean 
   const sellRaw = new Date(result.graduationDate.getTime() - 90 * 24 * 60 * 60 * 1000);
   const sellDate = sellRaw.getTime() > nowMs ? sellRaw : new Date(nowMs);
 
-  const safeUrl = result.item.genrankUrl.startsWith('https://')
-    ? result.item.genrankUrl
-    : 'https://www.genrank.com/ko-kr/';
+  const safeUrl = resolveGenRankUrl(result.spec.categoryKey, result.item.genrankUrl);
 
   const priceLine =
     result.spec.priceKrw > 0

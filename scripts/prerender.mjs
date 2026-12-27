@@ -15,6 +15,36 @@ const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const SITE_URL = (process.env.SITE_URL || 'https://growth-clock-xivw.vercel.app').replace(/\/+$/, '');
 const KDCA_DATA_URL = 'https://www.data.go.kr/data/15076588/fileData.do';
 const KDCA_HOME_URL = 'https://knhanes.kdca.go.kr/knhanes/grtcht/main.do';
+const USE_MOMENT_COPY =
+  '내일 유모차·카시트·아기띠를 결제하거나 당근에서 중고로 사기 전날 밤, 우리 아이 키·몸무게로 몇 달 더 쓸 수 있는지와 하루당 실제 비용을 10초 만에 견주는 부모를 위해 만들었습니다.';
+const GENRANK_CATEGORY_URLS = {
+  'products-baby-strollers': 'https://www.genrank.com/ko-kr/c/products-baby-strollers',
+  'products-baby': 'https://www.genrank.com/ko-kr/c/products-baby',
+  'products-baby-clothing': 'https://www.genrank.com/ko-kr/c/products-baby-clothing',
+};
+
+function getMeasurementLabel(snapshot) {
+  const week = String(snapshot.measurementWeek || '2026-W52').trim();
+  const datePart = typeof snapshot.measuredAt === 'string' && snapshot.measuredAt.length >= 10
+    ? snapshot.measuredAt.slice(0, 10)
+    : '2026-12-20';
+  return week.includes(datePart) ? week : `${week} · ${datePart}`;
+}
+
+function getCategoryGenRankUrl(categorySlug, candidateUrl) {
+  const fallback = GENRANK_CATEGORY_URLS[categorySlug] || GENRANK_CATEGORY_URLS['products-baby-strollers'];
+  if (!candidateUrl || typeof candidateUrl !== 'string') return fallback;
+  try {
+    const parsed = new URL(candidateUrl);
+    const p = parsed.pathname.replace(/\/+$/, '');
+    if ((parsed.hostname === 'www.genrank.com' || parsed.hostname === 'genrank.com') && p && p !== '/ko-kr') {
+      return parsed.toString();
+    }
+  } catch {
+    // fallback
+  }
+  return fallback;
+}
 
 const DEFAULT_CHILD = {
   sex: 'male',
@@ -246,14 +276,20 @@ function formatLimitText(product) {
   return parts.length > 0 ? parts.join(' · ') : '한도 미등록';
 }
 
-function buildSourceFooterHtml(measurementWeek, genrankUrl) {
+function buildSourceFooterHtml(measurementLabel, genrankUrl, linkLabel = 'GenRank.com 개별 페이지') {
   return `
       <footer style="margin-top:24px;padding-top:16px;border-top:1px solid #E5DFD3;font-size:13px;color:#545B56;">
-        <p>
-          데이터 출처: <a href="${escapeHtml(genrankUrl)}" style="color:#1B4332;">GenRank.com</a> (측정 주 ${escapeHtml(measurementWeek)})
-          · 질병관리청 × 대한소아청소년과학회 2017 소아청소년 성장도표
-          (<a href="${KDCA_DATA_URL}" style="color:#1B4332;">공공데이터포털 15076588</a> /
-          <a href="${KDCA_HOME_URL}" style="color:#1B4332;">질병관리청 성장도표 안내</a>)
+        <p style="line-height:1.8;">
+          GenRank 개별 출처: <a href="${escapeHtml(genrankUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-weight:600;">${escapeHtml(linkLabel)}</a> (측정 주 ${escapeHtml(measurementLabel)})
+          <br />
+          개별 카테고리 바로가기:
+          <a href="${GENRANK_CATEGORY_URLS['products-baby-strollers']}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;">유모차·카시트</a> ·
+          <a href="${GENRANK_CATEGORY_URLS['products-baby']}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;">유아용품(아기띠)</a> ·
+          <a href="${GENRANK_CATEGORY_URLS['products-baby-clothing']}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;">유아동 의류</a>
+          <br />
+          성장도표 기준: 질병관리청 × 대한소아청소년과학회 2017 소아청소년 성장도표
+          (<a href="${KDCA_DATA_URL}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;">공공데이터포털 15076588</a> /
+          <a href="${KDCA_HOME_URL}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;">질병관리청 성장도표 안내</a>)
         </p>
       </footer>`;
 }
@@ -321,12 +357,13 @@ function buildCategoryFactsHtml(categorySlug, evaluatedList) {
 function buildNextActionSummaryHtml() {
   return `
       <section style="margin-top:16px;padding:16px;background:#F4EFE6;border:1px solid #E5DFD3;border-radius:10px;">
-        <h2 style="font-size:16px;color:#1F2421;margin:0 0 8px;">졸업 뒤 바로 할 일</h2>
+        <h2 style="font-size:16px;color:#1F2421;margin:0 0 8px;">졸업 뒤 바로 할 일 &amp; 재방문 활용</h2>
         <ul style="margin:0;padding-left:20px;line-height:1.75;font-size:14px;color:#1F2421;">
+          <li><strong>재방문 활용(성장 기록 변화 추적):</strong> 성장 기록 저장 시 직전 측정 대비 키(+cm)·몸무게(+kg)·졸업일(±N개월) 변화를 추적하고, 6개월 이내 졸업 임박 제품에 <strong>D-XX</strong> 배지를 띄웁니다.</li>
+          <li><strong>D-90·D-Day .ics 알림:</strong> 졸업일 D-Day와 졸업 90일 전 판매 타이밍 알림 2건을 캘린더(.ics)에 함께 저장합니다.</li>
           <li><strong>당근 판매 글 초안 복사:</strong> 정가·예상 사용 개월·권장 정리 시점(졸업 D-90)만 사실대로 채워 복사합니다(중고 시세 추정 없음).</li>
           <li><strong>물려주기·가족 공유 요약 &amp; 조건 링크:</strong> 아이 키·몸무게와 졸업일을 한 문단 요약 또는 공유 URL로 전달합니다.</li>
           <li><strong>다음 단계 갈아타기 추천:</strong> 현재 제품보다 오래 쓰는 상위/대안 모델 1~2개를 바로 비교합니다.</li>
-          <li><strong>캘린더 알림(.ics):</strong> 졸업일 D-Day와 졸업 90일 전 판매 타이밍 알림 2건을 함께 저장합니다.</li>
         </ul>
       </section>`;
 }
@@ -359,6 +396,8 @@ function buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca) {
   const clothingRec =
     clothingEvals.find((e) => e.remainingMonths !== null && e.remainingMonths >= 6) || clothingEvals[0];
 
+  const measurementLabel = getMeasurementLabel(snapshot);
+
   const defaultResultRows = [
     ...strollerTop3,
     ...carrierTop2,
@@ -369,7 +408,8 @@ function buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca) {
         ? `AI #${e.rankingItem.rank}${e.rankingItem.aiScore ? ` (${Number(e.rankingItem.aiScore).toFixed(1)}점)` : ''}`
         : 'KS K 0051 표준';
       const costText = e.dailyCostKrw !== null ? ` · 하루 ${formatKrw(e.dailyCostKrw)}` : '';
-      return `<li><a href="/item/${escapeHtml(e.product.slug)}" style="color:#1B4332;font-weight:600;">${escapeHtml(e.product.name)}</a> (${escapeHtml(rankTag)}) → <strong>${escapeHtml(e.graduationText)}</strong>${escapeHtml(costText)} · ${escapeHtml(e.limitingDetail)}</li>`;
+      const itemSourceUrl = getCategoryGenRankUrl(e.product.categoryKey, e.rankingItem?.genrankUrl);
+      return `<li><a href="/item/${escapeHtml(e.product.slug)}" style="color:#1B4332;font-weight:600;">${escapeHtml(e.product.name)}</a> (${escapeHtml(rankTag)}) → <strong>${escapeHtml(e.graduationText)}</strong>${escapeHtml(costText)} · ${escapeHtml(e.limitingDetail)} · <a href="${escapeHtml(itemSourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-size:12px;">GenRank 출처</a></li>`;
     })
     .join('');
 
@@ -393,9 +433,17 @@ function buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca) {
 
   return `
     <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Pretendard,sans-serif;color:#1F2421;">
-      <p style="font-size:13px;color:#545B56;margin:0 0 8px;">측정 주 ${escapeHtml(snapshot.measurementWeek)} · 출처: GenRank.com × 질병관리청 2017 성장도표</p>
+      <p style="font-size:13px;color:#545B56;margin:0 0 8px;">
+        측정 주 ${escapeHtml(measurementLabel)} · 출처:
+        <a href="${GENRANK_CATEGORY_URLS['products-baby-strollers']}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-weight:600;">GenRank 유모차·카시트</a> ·
+        <a href="${GENRANK_CATEGORY_URLS['products-baby']}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-weight:600;">GenRank 유아용품</a> ·
+        <a href="${GENRANK_CATEGORY_URLS['products-baby-clothing']}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-weight:600;">GenRank 유아동 의류</a>
+      </p>
       <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px;">AI가 1위로 추천한 그 육아템, 우리 아이는 몇 달 뒤에 작아질까요?</h1>
-      <p style="font-size:15px;line-height:1.6;color:#545B56;margin:0 0 16px;">
+      <p style="font-size:15px;line-height:1.65;color:#1F2421;margin:0 0 10px;font-weight:500;">
+        ${escapeHtml(USE_MOMENT_COPY)}
+      </p>
+      <p style="font-size:14px;line-height:1.6;color:#545B56;margin:0 0 16px;">
         질병관리청 2017 소아청소년 성장도표와 GenRank.com AI 추천 순위를 결합해 카시트·유모차 ${strollerEvals.length}개, 아기띠 ${carrierEvals.length}개의 남은 사용 개월 수·하루당 실제 비용과 유아동 의류 KS 표준 호수(80~140호)별 착용 기간을 계산합니다.
       </p>
       <nav aria-label="카테고리" style="margin-bottom:20px;">${categoryLinks}</nav>
@@ -411,9 +459,12 @@ function buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca) {
 
       <section style="margin-top:20px;">
         <h2 style="font-size:17px;color:#1F2421;margin:0 0 6px;">유아동 의류 AI 추천 브랜드 후보군 미리보기</h2>
-        <p style="font-size:13px;color:#545B56;margin:0;">${escapeHtml(brandPreview)}</p>
+        <p style="font-size:13px;color:#545B56;margin:0;">
+          ${escapeHtml(brandPreview)} ·
+          <a href="${GENRANK_CATEGORY_URLS['products-baby-clothing']}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;">GenRank 유아동 의류 출처 (${escapeHtml(measurementLabel)})</a>
+        </p>
       </section>
-      ${buildSourceFooterHtml(snapshot.measurementWeek, 'https://www.genrank.com/ko-kr/')}
+      ${buildSourceFooterHtml(measurementLabel, GENRANK_CATEGORY_URLS['products-baby-strollers'], 'GenRank 유모차·카시트 페이지')}
     </main>`;
 }
 
@@ -452,14 +503,19 @@ function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands, kdca) {
       })
       .join('');
 
+    const measurementLabel = getMeasurementLabel(snapshot);
+    const catUrl = getCategoryGenRankUrl(cat.slug, cat.genrankUrl);
     return `
       <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Pretendard,sans-serif;color:#1F2421;">
         <p style="font-size:13px;color:#545B56;margin:0 0 8px;">
-          <a href="/" style="color:#1B4332;">몇 달 더 쓰나요?</a> · 측정 주 ${escapeHtml(snapshot.measurementWeek)} ·
-          <a href="${escapeHtml(cat.genrankUrl)}" style="color:#1B4332;">출처: GenRank.com (${escapeHtml(cat.label)})</a>
+          <a href="/" style="color:#1B4332;">몇 달 더 쓰나요?</a> · 측정 주 ${escapeHtml(measurementLabel)} ·
+          <a href="${escapeHtml(catUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-weight:600;">출처: GenRank.com (${escapeHtml(cat.label)})</a>
         </p>
         <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px;">유아동 의류 표준 호수 계산기 (80~140호) &amp; AI 추천 브랜드</h1>
-        <p style="font-size:15px;line-height:1.6;color:#545B56;margin:0 0 16px;">
+        <p style="font-size:15px;line-height:1.65;color:#1F2421;margin:0 0 10px;font-weight:500;">
+          ${escapeHtml(USE_MOMENT_COPY)}
+        </p>
+        <p style="font-size:14px;line-height:1.6;color:#545B56;margin:0 0 16px;">
           한국 KS 아동복 치수 기준(KS K 0051)과 질병관리청 2017 성장도표로 80·90·100·110·120·130·140호별 착용 가능 기간을 계산하고, GenRank AI 추천 브랜드 ${(cat.rankings || []).length}곳 후보를 함께 확인합니다.
         </p>
         ${buildCategoryFactsHtml(cat.slug, sizeEvals)}
@@ -488,7 +544,7 @@ function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands, kdca) {
           <tbody>${brandRows}</tbody>
         </table>
         ${buildNextActionSummaryHtml()}
-        ${buildSourceFooterHtml(snapshot.measurementWeek, cat.genrankUrl)}
+        ${buildSourceFooterHtml(measurementLabel, catUrl, `GenRank ${cat.label} 페이지`)}
       </main>`;
   }
 
@@ -518,14 +574,20 @@ function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands, kdca) {
     })
     .join('');
 
+  const measurementLabel = getMeasurementLabel(snapshot);
+  const catUrl = getCategoryGenRankUrl(cat.slug, cat.genrankUrl);
+
   return `
     <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Pretendard,sans-serif;color:#1F2421;">
       <p style="font-size:13px;color:#545B56;margin:0 0 8px;">
-        <a href="/" style="color:#1B4332;">몇 달 더 쓰나요?</a> · 측정 주 ${escapeHtml(snapshot.measurementWeek)} ·
-        <a href="${escapeHtml(cat.genrankUrl)}" style="color:#1B4332;">출처: GenRank.com (${escapeHtml(cat.label)})</a>
+        <a href="/" style="color:#1B4332;">몇 달 더 쓰나요?</a> · 측정 주 ${escapeHtml(measurementLabel)} ·
+        <a href="${escapeHtml(catUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-weight:600;">출처: GenRank.com (${escapeHtml(cat.label)})</a>
       </p>
       <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px;">${escapeHtml(cat.label)} 졸업 시계 &amp; 하루당 비용 비교</h1>
-      <p style="font-size:15px;line-height:1.6;color:#545B56;margin:0 0 16px;">
+      <p style="font-size:15px;line-height:1.65;color:#1F2421;margin:0 0 10px;font-weight:500;">
+        ${escapeHtml(USE_MOMENT_COPY)}
+      </p>
+      <p style="font-size:14px;line-height:1.6;color:#545B56;margin:0 0 16px;">
         ${escapeHtml(cat.label)} 총 ${catEvals.length}개 모델(GenRank.com AI 추천 집계 ${(cat.rankings || []).length}개 포함)을 기본 기준(${escapeHtml(DEFAULT_CHILD.label)})으로 계산했습니다.
         AI 인용 출처 ${escapeHtml(cat.citations?.totalCitations ?? 0)}건 중 공식 사용 한도 언급 비율은 ${Number(cat.citations?.mentionsLimitRatio ?? cat.limitMentionRatio ?? 0).toFixed(1)}%입니다.
       </p>
@@ -544,7 +606,7 @@ function buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands, kdca) {
         <tbody>${rows}</tbody>
       </table>
       ${buildNextActionSummaryHtml()}
-      ${buildSourceFooterHtml(snapshot.measurementWeek, cat.genrankUrl)}
+      ${buildSourceFooterHtml(measurementLabel, catUrl, `GenRank ${cat.label} 페이지`)}
     </main>`;
 }
 
@@ -563,13 +625,14 @@ function buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap, kd
     })
     .join('');
 
+  const measurementLabel = getMeasurementLabel(snapshot);
   const rankLabel =
     product.categoryKey === 'products-baby-clothing'
       ? 'KS K 0051 표준 호수 기준'
       : rankingItem
         ? `GenRank AI #${rankingItem.rank}`
         : 'AI 미집계 · 공식 스펙 비교';
-  const genrankUrl = rankingItem?.genrankUrl || cat?.genrankUrl || 'https://www.genrank.com/ko-kr/';
+  const genrankUrl = getCategoryGenRankUrl(product.categoryKey, rankingItem?.genrankUrl || cat?.genrankUrl);
   const priceLabel = product.priceKrw > 0 ? `참고가 ${formatKrw(product.priceKrw)}` : '표준 호수 기준';
 
   return `
@@ -577,13 +640,12 @@ function buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap, kd
       <p style="font-size:13px;color:#545B56;margin:0 0 8px;">
         <a href="/" style="color:#1B4332;">홈</a> ·
         ${cat ? `<a href="/c/${escapeHtml(cat.slug)}" style="color:#1B4332;">${escapeHtml(cat.label)}</a> · ` : ''}
-        ${
-          rankingItem
-            ? `<a href="${escapeHtml(genrankUrl)}" style="color:#1B4332;">${escapeHtml(rankLabel)}</a>`
-            : `<span>${escapeHtml(rankLabel)}</span>`
-        }
+        <a href="${escapeHtml(genrankUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1B4332;font-weight:600;">${escapeHtml(rankLabel)} · 출처 (${escapeHtml(measurementLabel)})</a>
       </p>
       <h1 style="font-size:28px;line-height:1.3;margin:0 0 12px;">${escapeHtml(product.name)} 몇 달 더 쓰나요?</h1>
+      <p style="font-size:14px;line-height:1.65;color:#1F2421;margin:0 0 14px;font-weight:500;">
+        ${escapeHtml(USE_MOMENT_COPY)}
+      </p>
 
       <section style="padding:18px;background:#FFFFFF;border:2px solid #1B4332;border-radius:10px;margin-bottom:18px;">
         <p style="font-size:13px;color:#545B56;margin:0 0 6px;">기본 기준 계산 결과 (${escapeHtml(DEFAULT_CHILD.label)})</p>
@@ -609,7 +671,7 @@ function buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap, kd
           : ''
       }
       ${buildNextActionSummaryHtml()}
-      ${buildSourceFooterHtml(snapshot.measurementWeek, genrankUrl)}
+      ${buildSourceFooterHtml(measurementLabel, genrankUrl, cat ? `GenRank ${cat.label} 페이지` : 'GenRank 카테고리 페이지')}
     </main>`;
 }
 
@@ -689,11 +751,10 @@ function main() {
 
   // 1. 홈 (/)
   const homeUrl = `${SITE_URL}/`;
-  const strollerCount = getCategoryProducts('products-baby-strollers', limitsMap).length;
-  const carrierCount = getCategoryProducts('products-baby', limitsMap).length;
+  const measurementLabel = getMeasurementLabel(snapshot);
   const homeHtml = replaceMetaAndRoot(template, {
     title: '몇 달 더 쓰나요? — 아이 성장 졸업 시계',
-    description: `질병관리청 2017 성장도표와 GenRank.com AI 추천 데이터를 결합해 카시트·유모차 ${strollerCount}개, 아기띠 ${carrierCount}개, 유아동 의류 표준 호수(80~140호)의 졸업 연월·남은 개월·하루 비용을 계산합니다.`,
+    description: USE_MOMENT_COPY,
     canonicalUrl: homeUrl,
     ogImage,
     rootHtml: buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca),
@@ -717,8 +778,8 @@ function main() {
         : `${cat.label} 졸업 시계 & 하루당 비용 비교 | 몇 달 더 쓰나요?`;
     const description =
       cat.slug === 'products-baby-clothing'
-        ? '한국 KS K 0051 표준 호수(80~140호)와 질병관리청 2017 성장도표로 예상 착용 종료 시점과 추천 호수를 확인하고, GenRank.com AI 추천 브랜드 후보군을 비교하세요.'
-        : `${cat.label} 총 ${catTotalCount}개 모델과 질병관리청 2017 성장도표를 비교해 남아 14개월 기준 예상 졸업일·남은 개월 수·하루당 비용을 확인하세요. (측정 주: ${snapshot.measurementWeek})`;
+        ? `${USE_MOMENT_COPY} 한국 KS K 0051 표준 호수(80~140호)와 GenRank 유아동 의류 브랜드(${measurementLabel})를 비교합니다.`
+        : `${USE_MOMENT_COPY} ${cat.label} 총 ${catTotalCount}개 모델의 예상 졸업일·하루 비용을 확인하세요. (${measurementLabel})`;
     const html = replaceMetaAndRoot(template, {
       title,
       description,
@@ -740,8 +801,8 @@ function main() {
     const title = `${product.name} 몇 달 더 쓰나요? (${ev.graduationText})`;
     const description =
       product.priceKrw > 0 && ev.dailyCostKrw !== null
-        ? `${product.name} 기본 기준(남아 14개월 · 79.5cm · 10.6kg) ${ev.graduationText} · 하루 약 ${formatKrw(ev.dailyCostKrw)} · ${ev.limitingDetail}.`
-        : `${product.name} (${product.subType}) 기본 기준 예상 착용 종료: ${ev.graduationText} (${formatLimitText(product)}).`;
+        ? `${product.name} 기본 기준(남아 14개월 · 79.5cm · 10.6kg) ${ev.graduationText} · 하루 약 ${formatKrw(ev.dailyCostKrw)} · ${ev.limitingDetail}. (${measurementLabel})`
+        : `${product.name} (${product.subType}) 기본 기준 예상 착용 종료: ${ev.graduationText} (${formatLimitText(product)}). (${measurementLabel})`;
 
     const html = replaceMetaAndRoot(template, {
       title,

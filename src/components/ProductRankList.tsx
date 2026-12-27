@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpRight, Bookmark, CalendarPlus, Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { formatKrw, formatShortDate } from '../lib/growth';
+import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { GraduationStatus, ProductGraduationResult } from '../types';
 
 export type SortMode = 'dailyCost' | 'remainingMonths' | 'aiRank';
@@ -20,6 +21,8 @@ interface ProductRankListProps {
   showAll: boolean;
   onToggleShowAll: () => void;
   isSearching?: boolean;
+  measurementWeekLabel: string;
+  categoryGenrankUrl: string;
 }
 
 const STATUS_META: Record<GraduationStatus, { label: string; colorClass: string; barColor: string }> = {
@@ -43,6 +46,8 @@ export function ProductRankList({
   showAll,
   onToggleShowAll,
   isSearching = false,
+  measurementWeekLabel,
+  categoryGenrankUrl,
 }: ProductRankListProps) {
   const maxRemaining = Math.max(
     12,
@@ -74,10 +79,22 @@ export function ProductRankList({
       {/* Header & Sort segmented bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-3 border-b border-[#1F2421]">
         <div>
-          <p className="text-xs text-[#545B56] mb-0.5 tabular-nums">
-            {isCollapsed
-              ? `총 ${results.length}개 중 상위 ${displayedEntries.length}개 표시 · 탭하면 위 차트에 반영`
-              : `총 ${results.length}개 모델 · 행을 탭하면 위 차트에 반영됩니다`}
+          <p className="text-xs text-[#545B56] mb-0.5 tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span>
+              {isCollapsed
+                ? `총 ${results.length}개 중 상위 ${displayedEntries.length}개 표시`
+                : `총 ${results.length}개 모델`}
+            </span>
+            <span aria-hidden="true">·</span>
+            <a
+              href={resolveGenRankUrl(results[0]?.spec.categoryKey, categoryGenrankUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 text-[#1B4332] font-medium hover:underline"
+            >
+              <span>GenRank 출처 ({measurementWeekLabel})</span>
+              <ArrowUpRight className="w-3 h-3" strokeWidth={1.6} />
+            </a>
           </p>
           <h2 className="text-lg sm:text-xl font-semibold text-[#1F2421] tracking-tight">
             AI 추천 순위와 하루당 진짜 비용 비교
@@ -174,20 +191,32 @@ export function ProductRankList({
                       <span className={`font-semibold ${meta.colorClass}`}>{meta.label}</span>
                     </div>
 
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <h3 className="text-base font-semibold text-[#1F2421] break-keep">
                         {result.spec.name}
                       </h3>
-                      {result.item.rank !== null && (
+                      {result.item.rank !== null ? (
                         <a
-                          href={result.item.genrankUrl}
+                          href={resolveGenRankUrl(result.spec.categoryKey, result.item.genrankUrl || categoryGenrankUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-0.5 text-xs text-[#1B4332] hover:underline whitespace-nowrap"
+                          aria-label={`${result.spec.name} GenRank 출처 (측정 주 ${measurementWeekLabel})`}
+                          className="inline-flex items-center gap-0.5 min-h-[28px] px-1.5 rounded bg-[#EBF3EE] border border-[#1B4332]/20 text-[11px] font-medium text-[#1B4332] hover:underline whitespace-nowrap"
                         >
-                          <span>GenRank #{result.item.rank}</span>
-                          <ArrowUpRight className="w-3 h-3" strokeWidth={1.6} />
+                          <span>GenRank 출처</span>
+                          <ArrowUpRight className="w-3 h-3 shrink-0" strokeWidth={1.6} />
+                        </a>
+                      ) : (
+                        <a
+                          href={resolveGenRankUrl(result.spec.categoryKey, categoryGenrankUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-0.5 min-h-[28px] px-1.5 rounded bg-[#F4EFE6] border border-[#E5DFD3] text-[11px] text-[#545B56] hover:text-[#1B4332] hover:underline whitespace-nowrap"
+                        >
+                          <span>GenRank 카테고리</span>
+                          <ArrowUpRight className="w-3 h-3 shrink-0" strokeWidth={1.6} />
                         </a>
                       )}
                     </div>
@@ -257,7 +286,7 @@ export function ProductRankList({
                 <button
                   type="button"
                   onClick={() => onToggleCompare(result.item.slug)}
-                  className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
                     isCompared
                       ? 'bg-[#1B4332] text-[#FFFFFF] border-[#1B4332]'
                       : 'bg-[#FFFFFF] text-[#1F2421] border-[#D2C9B8] hover:bg-[#F4EFE6]'
@@ -271,10 +300,10 @@ export function ProductRankList({
                   <button
                     type="button"
                     onClick={() => onDownloadIcs(result)}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-medium rounded-lg border border-[#D2C9B8] bg-[#FFFFFF] text-[#1F2421] hover:bg-[#F4EFE6] transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-lg border border-[#D2C9B8] bg-[#FFFFFF] text-[#1F2421] hover:bg-[#F4EFE6] transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.6} />
-                    <span>졸업 30일 전 일정 추가</span>
+                    <span>졸업일·D-90 알림 저장</span>
                   </button>
                 )}
 
@@ -282,7 +311,7 @@ export function ProductRankList({
                   <button
                     type="button"
                     onClick={() => onShowAlternatives(result)}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-medium rounded-lg border border-[#C85A32]/40 bg-[#FAF0EC] text-[#C85A32] hover:bg-[#F5E4DC] transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-lg border border-[#C85A32]/40 bg-[#FAF0EC] text-[#C85A32] hover:bg-[#F5E4DC] transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <span>졸업 더 늦은 대안 보기</span>
                   </button>
@@ -291,7 +320,7 @@ export function ProductRankList({
                 <button
                   type="button"
                   onClick={() => onOpenDetail(result.item.slug)}
-                  className="inline-flex items-center gap-1 min-h-[40px] px-2.5 text-xs text-[#545B56] hover:text-[#1B4332] whitespace-nowrap cursor-pointer ml-auto"
+                  className="inline-flex items-center gap-1 min-h-[44px] px-2.5 text-xs text-[#545B56] hover:text-[#1B4332] whitespace-nowrap cursor-pointer ml-auto"
                 >
                   <span>상세 기준 보기</span>
                   <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.6} />

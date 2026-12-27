@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { GenRankCategory } from '../types';
 
 interface GenRankInsightsPanelProps {
@@ -132,13 +133,13 @@ export function GenRankInsightsPanel({
           </table>
           <div className="mt-3 flex items-center justify-end">
             <a
-              href={category.genrankUrl}
+              href={resolveGenRankUrl(category.slug, category.genrankUrl)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-[#1B4332] hover:underline"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[32px] text-xs text-[#1B4332] hover:underline"
             >
-              <span>GenRank.com에서 전체 매트릭스 보기</span>
-              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>GenRank {category.label} 매트릭스 보기 ({measurementWeek})</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
             </a>
           </div>
         </div>
@@ -156,13 +157,13 @@ export function GenRankInsightsPanel({
               </strong>
             </p>
             <a
-              href={category.genrankUrl}
+              href={resolveGenRankUrl(category.slug, category.genrankUrl)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-[#1B4332] hover:underline"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[32px] text-xs text-[#1B4332] hover:underline"
             >
-              <span>원문 출처 보기</span>
-              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>GenRank 출처 ({measurementWeek})</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
             </a>
           </div>
 

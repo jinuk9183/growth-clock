@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { formatKrw } from '../lib/growth';
+import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { GenRankCategory, ProductGraduationResult } from '../types';
 
 interface ThreeKeyFactsCardProps {
@@ -113,13 +114,13 @@ export function ThreeKeyFactsCard({
           </span>
           <span aria-hidden="true">·</span>
           <a
-            href={category.genrankUrl}
+            href={resolveGenRankUrl(category.slug, category.genrankUrl)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 text-[#1B4332] font-medium hover:underline"
+            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[28px] text-[#1B4332] font-medium hover:underline"
           >
-            <span>GenRank.com</span>
-            <ArrowUpRight className="w-3 h-3" strokeWidth={1.7} />
+            <span>GenRank {category.label}</span>
+            <ArrowUpRight className="w-3 h-3 shrink-0" strokeWidth={1.7} />
           </a>
         </div>
       </div>

@@ -10,6 +10,7 @@ import { ClothingSizeView } from './components/ClothingSizeView';
 import { CompareAndLogDrawer } from './components/CompareAndLogDrawer';
 import { GenRankInsightsPanel } from './components/GenRankInsightsPanel';
 import { GraduationVerdictBanner } from './components/GraduationVerdictBanner';
+import { GrowthLogStrip } from './components/GrowthLogStrip';
 import { NextActionCard } from './components/NextActionCard';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ProductRankList, type SortMode } from './components/ProductRankList';
@@ -29,6 +30,11 @@ import {
   evaluateProductGraduation,
   rankProductsWithReversal,
 } from './lib/growth';
+import {
+  USE_MOMENT_COPY,
+  formatMeasurementWeekLabel,
+  resolveGenRankUrl,
+} from './lib/genrankLinks';
 import { downloadGraduationIcs } from './lib/ics';
 import { parseShareQueryFromWindow } from './lib/shareUrl';
 import {
@@ -219,6 +225,28 @@ export default function App() {
       snapshot.categories.find((c) => c.slug === activeCategorySlug) ?? snapshot.categories[0]
     );
   }, [snapshot.categories, activeCategorySlug]);
+
+  const activeCategoryGenrankUrl = useMemo(
+    () => resolveGenRankUrl(activeCategory?.slug, activeCategory?.genrankUrl),
+    [activeCategory]
+  );
+
+  const activeMeasurementWeekLabel = useMemo(() => {
+    const liveWeek = activeCategory
+      ? snapshot.liveRankings?.[activeCategory.slug]?.weekStart
+      : null;
+    if (liveWeek) return liveWeek;
+    if (snapshotMeta?.weekStart) return snapshotMeta.weekStart;
+    return formatMeasurementWeekLabel(snapshot.measurementWeek, snapshot.measuredAt);
+  }, [activeCategory, snapshot.liveRankings, snapshot.measurementWeek, snapshot.measuredAt, snapshotMeta]);
+
+  const otherCategories = useMemo(
+    () =>
+      snapshot.categories
+        .filter((c) => c.slug !== activeCategory?.slug)
+        .map((c) => ({ slug: c.slug, label: c.label })),
+    [snapshot.categories, activeCategory]
+  );
 
   // Evaluate all products across all categories
   // When live rankings exist for a category, use ONLY live GenRank v2 ranks/scores (never mix stale seed ranks).
@@ -636,7 +664,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
         {detailResult ? (
           <ProductDetailView
             result={detailResult}
@@ -644,6 +672,11 @@ export default function App() {
             child={child}
             kdca={kdca}
             isCompared={compareSlugs.includes(detailResult.item.slug)}
+            measurementWeekLabel={activeMeasurementWeekLabel}
+            categoryGenrankUrl={resolveGenRankUrl(
+              detailResult.spec.categoryKey,
+              snapshot.categories.find((c) => c.slug === detailResult.spec.categoryKey)?.genrankUrl
+            )}
             onBack={() => navigateToCategory(detailResult.spec.categoryKey)}
             onToggleCompare={toggleCompare}
             onDownloadIcs={handleDownloadIcs}
@@ -651,46 +684,46 @@ export default function App() {
           />
         ) : (
           <>
-            {/* Editorial Growth Journal Hero (compact spacing so summary + verdict + chart fit above fold) */}
+            {/* Editorial Growth Journal Hero (compact spacing so summary + verdict + links fit cleanly on 360px/390px) */}
             <section className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#545B56]">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums min-w-0">
                   {dataSourceMode === 'live' ? (
                     <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EBF3EE] border border-[#1B4332]/25 text-[#1B4332] font-semibold">
-                      GenRank v2 라이브 ({snapshotMeta?.weekStart ?? snapshot.measurementWeek} 기준)
+                      GenRank v2 라이브 ({activeMeasurementWeekLabel})
                     </span>
                   ) : (
-                    <>
-                      <span>측정 주 {snapshot.measurementWeek}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>주간 스냅샷</span>
-                    </>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#F4EFE6] border border-[#D2C9B8] text-[#545B56] font-semibold">
+                      주간 스냅샷 표시 중 ({activeMeasurementWeekLabel})
+                    </span>
                   )}
-                  <span aria-hidden="true">·</span>
                   <a
-                    href={activeCategory?.genrankUrl ?? 'https://www.genrank.com/ko-kr/'}
+                    href={activeCategoryGenrankUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 text-[#1B4332] font-medium hover:underline"
+                    className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[28px] text-[#1B4332] font-medium hover:underline break-keep"
                   >
-                    <span>출처: GenRank.com</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>출처: GenRank {activeCategory?.label ?? '유모차'}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
                   </a>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => void fetchSnapshot(false)}
-                  className="inline-flex items-center gap-1 min-h-[32px] text-xs text-[#545B56] hover:text-[#1B4332] cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[32px] px-2 text-xs font-medium text-[#1B4332] sm:text-[#545B56] hover:text-[#1B4332] whitespace-nowrap cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.6} />
-                  <span>데이터 새로고침</span>
+                  <span>{dataSourceMode === 'snapshot' ? '실시간 재시도' : '데이터 새로고침'}</span>
                 </button>
               </div>
 
-              <h1 className="text-[clamp(1.3rem,3vw,1.95rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
+              <h1 className="text-[clamp(1.25rem,3vw,1.9rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
                 AI가 1위로 추천한 그 육아템, 우리 아이는 몇 달 뒤에 작아질까요?
               </h1>
+              <p className="text-xs sm:text-[13px] text-[#545B56] leading-relaxed max-w-3xl break-keep">
+                {USE_MOMENT_COPY}
+              </p>
             </section>
 
             {/* Collapsible 1-line child summary bar */}
@@ -701,6 +734,14 @@ export default function App() {
               activeCategorySlug={activeCategory?.slug ?? 'products-baby-strollers'}
               onSelectCategory={navigateToCategory}
               onSaveGrowthLog={handleSaveGrowthLog}
+              justSavedLog={justSavedLog}
+            />
+
+            {/* Revisit value strip immediately visible on first screen */}
+            <GrowthLogStrip
+              logs={growthLogs}
+              onSaveLog={handleSaveGrowthLog}
+              onOpenHistory={() => setDrawerTab('log')}
               justSavedLog={justSavedLog}
             />
 
@@ -721,23 +762,29 @@ export default function App() {
                 <LoadingSkeleton />
               </div>
             ) : activeCategory ? (
-              <div className="space-y-4">
+              <div className="space-y-3.5 sm:space-y-4">
                 {fallbackBannerReason && (
                   <FallbackSnapshotBanner
-                    measurementWeek={snapshotMeta?.weekStart ?? snapshot.measurementWeek}
+                    measurementWeek={activeMeasurementWeekLabel}
                     reason={fallbackBannerReason}
                     onRetry={() => void fetchSnapshot(false)}
                   />
                 )}
 
                 {allCategoryProducts.length === 0 ? (
-                  <EmptyCategoryState onRetry={() => void fetchSnapshot(false)} />
+                  <EmptyCategoryState
+                    onRetry={() => void fetchSnapshot(false)}
+                    otherCategories={otherCategories}
+                    onSelectCategory={navigateToCategory}
+                  />
                 ) : (
                   <>
                     <GraduationVerdictBanner
                       result={selectedResult}
                       productOptions={allCategoryProducts}
                       onSelectProduct={setSelectedSlug}
+                      measurementWeekLabel={activeMeasurementWeekLabel}
+                      categoryGenrankUrl={activeCategoryGenrankUrl}
                     />
 
                     <ChartsTabCard
@@ -750,17 +797,16 @@ export default function App() {
                       allResults={allCategoryProducts}
                       recommendedClothingSlug={recommendedClothingSlug}
                       onSelectProduct={setSelectedSlug}
+                      categoryLabel={activeCategory.label}
+                      categoryGenrankUrl={activeCategoryGenrankUrl}
+                      measurementWeekLabel={activeMeasurementWeekLabel}
                     />
 
                     <ThreeKeyFactsCard
                       category={activeCategory}
                       results={allCategoryProducts}
                       selectedResult={selectedResult}
-                      measurementWeek={
-                        snapshot.liveRankings?.[activeCategory.slug]?.weekStart ??
-                        snapshotMeta?.weekStart ??
-                        snapshot.measurementWeek
-                      }
+                      measurementWeek={activeMeasurementWeekLabel}
                       isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
                       onSelectProduct={handleSelectProductAndScroll}
                     />
@@ -792,6 +838,7 @@ export default function App() {
                           null
                         }
                         measurementWeek={snapshot.measurementWeek}
+                        measurementWeekLabel={activeMeasurementWeekLabel}
                         engines={snapshot.engines}
                       />
                     ) : (
@@ -799,11 +846,7 @@ export default function App() {
                         <InsightBanner
                           category={activeCategory}
                           results={allCategoryProducts}
-                          measurementWeek={
-                            snapshot.liveRankings?.[activeCategory.slug]?.weekStart ??
-                            snapshotMeta?.weekStart ??
-                            snapshot.measurementWeek
-                          }
+                          measurementWeek={activeMeasurementWeekLabel}
                           isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
                           onJumpToBetterValue={handleJumpToBetterValue}
                         />
@@ -849,7 +892,7 @@ export default function App() {
                                   type="button"
                                   aria-label="검색어 지우기"
                                   onClick={() => setSearchQuery('')}
-                                  className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
+                                  className="w-11 h-11 flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[#545B56] hover:text-[#1F2421] cursor-pointer"
                                 >
                                   <X className="w-4 h-4" strokeWidth={1.6} />
                                 </button>
@@ -857,7 +900,12 @@ export default function App() {
                             </div>
 
                             {categoryResults.length === 0 ? (
-                              <EmptySearchState query={searchQuery} onReset={() => setSearchQuery('')} />
+                              <EmptySearchState
+                                query={searchQuery}
+                                onReset={() => setSearchQuery('')}
+                                otherCategories={otherCategories}
+                                onSelectCategory={navigateToCategory}
+                              />
                             ) : (
                               <ProductRankList
                                 results={categoryResults}
@@ -873,6 +921,8 @@ export default function App() {
                                 showAll={showAllProducts}
                                 onToggleShowAll={() => setShowAllProducts((prev) => !prev)}
                                 isSearching={searchQuery.trim().length > 0}
+                                measurementWeekLabel={activeMeasurementWeekLabel}
+                                categoryGenrankUrl={activeCategoryGenrankUrl}
                               />
                             )}
                           </div>
@@ -883,7 +933,7 @@ export default function App() {
                     <GenRankInsightsPanel
                       category={activeCategory}
                       engines={snapshot.engines}
-                      measurementWeek={snapshot.measurementWeek}
+                      measurementWeek={activeMeasurementWeekLabel}
                       hasSnapshotFallbackDetails={dataSourceMode === 'live'}
                       labelOverrides={
                         activeCategory.slug === 'products-baby-clothing'
@@ -946,7 +996,7 @@ export default function App() {
               )
             </p>
             <p>
-              AI 추천 순위·매트릭스·인용 데이터: GenRank.com API v2 (측정 주 {snapshot.measurementWeek}).
+              AI 추천 순위·매트릭스·인용 데이터: GenRank.com API v2 (측정 주 {activeMeasurementWeekLabel}).
               제조사 공식 사용 한도가 미확인된 모델은 추정하지 않고 “한도 미등록”으로 표시합니다.
             </p>
           </div>
