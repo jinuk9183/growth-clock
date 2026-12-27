@@ -68,7 +68,8 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 | 유아동 의류 | https://www.genrank.com/ko-kr/c/products-baby-clothing | `GET /api/snapshot` · `GET /api/rankings` | `GET /categories/products-baby-clothing/rankings?language=ko&limit=50` | `2026-W52 · 2026-12-20` |
 | 카테고리 메타 | — | `GET /api/categories` | `GET /categories?language=ko` | — |
 
-- 오류·지연·빈 결과 처리: 2초 이상 응답 지연 배너(`SlowLoadingBanner`), 검색/카테고리 빈 결과(`EmptySearchState` · `EmptyCategoryState` + 초기화/다른 카테고리 이동), API 오류 화면(`ApiErrorState`), 폴백 배너(`주간 스냅샷 표시 중` + `[실시간 재시도]`)를 모두 연결했습니다.
+- 오류·지연·빈 결과 처리: 8초 타임아웃(`AbortController`), 2초 초과 지연 배너(`SlowLoadingBanner`), 실제/시뮬레이션 오류 시 `ApiErrorState`(스냅샷 표시 안내 + 재시도), 빈 검색/카테고리(`EmptySearchState` · `EmptyCategoryState` + 초기화/다른 카테고리 이동), 폴백 배너를 모두 연결했습니다.
+- 상태 바로 확인(개발·검토용): URL에 `?simulate=error`를 붙이면 `ApiErrorState`를, 제품 비교 검색창에 없는 모델명(예: `zzzz`)을 입력하면 `EmptySearchState`를 즉시 확인할 수 있습니다.
 - 주간 스냅샷 갱신: `GENRANK_API_KEY=... npm run fetch:snapshot` (`.github/workflows/update-genrank-snapshot.yml`)
 
 ---

@@ -85,20 +85,24 @@ export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorState
   return (
     <div
       role="alert"
-      className="bg-[#F8ECEC] border border-[#E4C2C2] rounded-xl p-6 sm:p-8 text-center"
+      className="bg-[#F8ECEC] border border-[#E4C2C2] rounded-xl p-5 sm:p-6 text-center space-y-2.5"
     >
-      <div className="w-11 h-11 mx-auto rounded-full bg-[#FFFFFF] flex items-center justify-center text-[#9B2C2C] mb-3">
+      <div className="w-10 h-10 mx-auto rounded-full bg-[#FFFFFF] flex items-center justify-center text-[#9B2C2C]">
         <AlertCircle className="w-5 h-5" strokeWidth={1.6} />
       </div>
-      <h3 className="text-base font-semibold text-[#9B2C2C]">
-        GenRank.com 실시간 데이터를 불러오지 못했습니다
-      </h3>
-      <p className="mt-1.5 text-sm text-[#545B56]">{message}</p>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+      <div className="space-y-1">
+        <h3 className="text-sm sm:text-base font-semibold text-[#9B2C2C] break-keep">
+          GenRank.com 실시간 데이터를 불러오지 못했습니다
+        </h3>
+        <p className="text-xs sm:text-sm text-[#545B56] break-keep">
+          {message} · 현재 화면은 <strong className="font-semibold text-[#1F2421]">저장된 주간 스냅샷으로 표시 중</strong>입니다.
+        </p>
+      </div>
+      <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium bg-[#1B4332] text-[#FFFFFF] rounded-lg hover:bg-[#143326] cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-xs sm:text-sm font-semibold bg-[#1B4332] text-[#FFFFFF] rounded-lg hover:bg-[#143326] whitespace-nowrap cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" strokeWidth={1.6} />
           <span>다시 시도</span>
@@ -106,9 +110,9 @@ export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorState
         <button
           type="button"
           onClick={onUseSnapshot}
-          className="min-h-[44px] px-4 text-sm font-medium bg-[#FFFFFF] border border-[#D2C9B8] text-[#1F2421] rounded-lg hover:bg-[#FBF8F3] cursor-pointer"
+          className="min-h-[44px] px-4 text-xs sm:text-sm font-medium bg-[#FFFFFF] border border-[#D2C9B8] text-[#1F2421] rounded-lg hover:bg-[#FBF8F3] whitespace-nowrap cursor-pointer"
         >
-          저장된 주간 스냅샷으로 계속 보기
+          스냅샷만 보기
         </button>
       </div>
     </div>

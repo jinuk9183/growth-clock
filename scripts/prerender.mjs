@@ -24,6 +24,17 @@ const GENRANK_CATEGORY_URLS = {
 };
 
 function getMeasurementLabel(snapshot) {
+  const liveWeeks = Object.values(snapshot.liveRankings || {})
+    .map((entry) => entry && entry.weekStart)
+    .filter(Boolean)
+    .sort()
+    .reverse();
+  if (snapshot.weekStart && String(snapshot.weekStart).trim()) {
+    return String(snapshot.weekStart).trim();
+  }
+  if (liveWeeks.length > 0) {
+    return String(liveWeeks[0]).trim();
+  }
   const week = String(snapshot.measurementWeek || '2026-W52').trim();
   const datePart = typeof snapshot.measuredAt === 'string' && snapshot.measuredAt.length >= 10
     ? snapshot.measuredAt.slice(0, 10)

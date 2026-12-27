@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ArrowUpRight, Bookmark, RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ArrowUpRight, Bookmark, HelpCircle, RefreshCw, Search, X } from 'lucide-react';
 import kdcaFallback from '../data/kdca-growth-2017.json';
 import limitsFallback from '../data/product-limits.json';
 import snapshotFallback from '../data/genrank-snapshot.json';
@@ -28,15 +28,18 @@ import {
   ageMonthsToBirthDate,
   estimatePercentile,
   evaluateProductGraduation,
+  formatKrw,
+  formatShortDate,
   rankProductsWithReversal,
 } from './lib/growth';
 import {
   USE_MOMENT_COPY,
   formatMeasurementWeekLabel,
+  isWeekNewer,
   resolveGenRankUrl,
 } from './lib/genrankLinks';
 import { downloadGraduationIcs } from './lib/ics';
-import { parseShareQueryFromWindow } from './lib/shareUrl';
+import { copyTextSafely, parseShareQueryFromWindow } from './lib/shareUrl';
 import {
   loadCompareSlugs,
   loadGrowthLogs,
@@ -60,6 +63,13 @@ import type {
   ProductLimitsDataset,
   SnapshotMeta,
 } from './types';
+
+function setMetaTag(selector: string, content: string) {
+  const el = document.querySelector<HTMLMetaElement>(selector);
+  if (el) el.setAttribute('content', content);
+}
+
+const CACHED_WEEK_KEY = 'bgc_latest_week_v1';
 
 const DEFAULT_CHILD: ChildProfile = {
   sex: 'male',
@@ -118,42 +128,91 @@ export default function App() {
   const [chartTab, setChartTab] = useState<ChartTabId>('curve');
   const [showAllProducts, setShowAllProducts] = useState<boolean>(false);
   const [isRankListOpen, setIsRankListOpen] = useState<boolean>(false);
+  const [showHelp, setShowHelp] = useState<boolean>(false);
+  const [autoWeekUpdated, setAutoWeekUpdated] = useState<boolean>(false);
+  const [carrotCopied, setCarrotCopied] = useState<boolean>(false);
 
   const [compareSlugs, setCompareSlugs] = useState<string[]>(() => loadCompareSlugs());
   const [growthLogs, setGrowthLogs] = useState<GrowthLogEntry[]>(() => loadGrowthLogs());
   const [drawerTab, setDrawerTab] = useState<'compare' | 'log' | null>(null);
   const [justSavedLog, setJustSavedLog] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const activeFetchRef = useRef<AbortController | null>(null);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 2800);
   };
 
-  // Load latest snapshot via /api/snapshot (keeps local snapshot seamlessly if offline)
+  // Load latest snapshot via /api/snapshot with 8s AbortController timeout & 2s slow banner
   const fetchSnapshot = async (simulateError = false) => {
+    activeFetchRef.current?.abort();
+    const controller = new AbortController();
+    activeFetchRef.current = controller;
+
     setLoading(true);
     setSlowLoading(false);
     setApiError(null);
+
     const slowTimer = window.setTimeout(() => {
       setSlowLoading(true);
     }, 2000);
+    const timeoutTimer = window.setTimeout(() => {
+      controller.abort();
+    }, 8000);
+
     try {
       const qs = simulateError ? '?simulate=error' : '';
-      const res = await fetch(`/api/snapshot${qs}`, { cache: 'no-store' });
+      const res = await fetch(`/api/snapshot${qs}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || `HTTP ${res.status} 응답 오류`);
       }
       const payload = await res.json();
       if (payload?.ok && payload?.data?.categories?.length) {
-        setSnapshot(payload.data as GenRankSnapshot);
+        const incoming = payload.data as GenRankSnapshot;
         const meta = (payload.meta ?? null) as SnapshotMeta | null;
-        setSnapshotMeta(meta);
+
+        // Determine incoming week vs bundled/cached baseline week
+        const liveWeeks = Object.values(incoming.liveRankings ?? {})
+          .map((cat) => cat.weekStart)
+          .filter((w): w is string => Boolean(w));
+        const incomingWeek = meta?.weekStart ?? liveWeeks[0] ?? incoming.measurementWeek;
+
+        let cachedWeek = (snapshotFallback as GenRankSnapshot).measurementWeek;
+        try {
+          const savedWeek = localStorage.getItem(CACHED_WEEK_KEY);
+          if (savedWeek && isWeekNewer(savedWeek, cachedWeek)) {
+            cachedWeek = savedWeek;
+          }
+        } catch {
+          // ignore storage failures
+        }
+
         const hasLiveRankings =
           meta?.mode === 'live' &&
           (meta?.liveRankingsCount ?? 0) > 0 &&
-          Boolean(payload.data.liveRankings && Object.keys(payload.data.liveRankings).length > 0);
+          Boolean(incoming.liveRankings && Object.keys(incoming.liveRankings).length > 0);
+
+        const newerThanCached = isWeekNewer(incomingWeek, cachedWeek);
+        if (newerThanCached || !isWeekNewer(cachedWeek, incomingWeek)) {
+          setSnapshot(incoming);
+          setSnapshotMeta(meta);
+          if (newerThanCached) {
+            setAutoWeekUpdated(true);
+            try {
+              localStorage.setItem(CACHED_WEEK_KEY, incomingWeek);
+            } catch {
+              // ignore storage failures
+            }
+          } else if (hasLiveRankings) {
+            setAutoWeekUpdated(true);
+          }
+        }
+
         setDataSourceMode(hasLiveRankings ? 'live' : 'snapshot');
         setFallbackBannerReason(hasLiveRankings ? null : (meta?.fallbackReason ?? 'snapshot'));
       } else {
@@ -161,15 +220,19 @@ export default function App() {
         setFallbackBannerReason('empty_response');
       }
     } catch (err) {
-      if (simulateError) {
-        setApiError(err instanceof Error ? err.message : '실시간 API 연결에 실패했습니다.');
-      } else {
-        // Silent graceful fallback to bundled weekly snapshot with visible banner
-        setDataSourceMode('snapshot');
-        setFallbackBannerReason('network_error');
-      }
+      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
+      const msg = isTimeout
+        ? '응답 시간이 8초를 초과했습니다.'
+        : err instanceof Error
+          ? err.message
+          : '실시간 API 연결에 실패했습니다.';
+      // Show ApiErrorState on ALL real network/HTTP/timeout errors (while keeping bundled snapshot visible)
+      setApiError(msg);
+      setDataSourceMode('snapshot');
+      setFallbackBannerReason(isTimeout ? 'timeout' : 'network_error');
     } finally {
       window.clearTimeout(slowTimer);
+      window.clearTimeout(timeoutTimer);
       setSlowLoading(false);
       setLoading(false);
     }
@@ -182,6 +245,7 @@ export default function App() {
     } else {
       void fetchSnapshot(false);
     }
+    return () => activeFetchRef.current?.abort();
   }, []);
 
   // Sync browser back/forward navigation
@@ -422,14 +486,36 @@ export default function App() {
       .filter((r): r is ProductGraduationResult => r !== undefined);
   }, [compareSlugs, allEvaluatedMap]);
 
-  // Dynamic document title for SPA navigation SEO consistency
+  // Dynamic document title & meta tags for SPA route SEO consistency
   useEffect(() => {
+    let title = '몇 달 더 쓰나요? — 아이 성장 졸업 시계';
+    let desc = USE_MOMENT_COPY;
     if (detailResult) {
-      document.title = `${detailResult.spec.name} 몇 달 더 쓰나요? | 아이 성장 졸업 시계`;
+      const remText =
+        detailResult.remainingMonths !== null && detailResult.remainingMonths > 0
+          ? `${detailResult.remainingMonths.toFixed(1)}개월 남음`
+          : detailResult.spec.specStatus === 'registered'
+            ? '한도 도달'
+            : '공식 한도 미등록';
+      title = `${detailResult.spec.name} 몇 달 더 쓰나요? (${remText})`;
+      desc =
+        detailResult.dailyCostKrw !== null
+          ? `${detailResult.spec.name}: ${remText} · 하루 약 ${formatKrw(detailResult.dailyCostKrw)} · ${detailResult.limitingDetail}. (${activeMeasurementWeekLabel})`
+          : `${detailResult.spec.name}: ${remText} · ${detailResult.limitingDetail}. (${activeMeasurementWeekLabel})`;
     } else if (activeCategory) {
-      document.title = `${activeCategory.label} 졸업 시계 & 하루당 비용 비교 | 몇 달 더 쓰나요?`;
+      title =
+        activeCategory.slug === 'products-baby-clothing'
+          ? '유아동 의류 표준 호수 계산기 (80~140호) | 몇 달 더 쓰나요?'
+          : `${activeCategory.label} 졸업 시계 & 하루당 비용 비교 | 몇 달 더 쓰나요?`;
+      desc = `${USE_MOMENT_COPY} ${activeCategory.label} ${allCategoryProducts.length}개 기준 (${activeMeasurementWeekLabel}).`;
     }
-  }, [activeCategory, detailResult]);
+    document.title = title;
+    setMetaTag('meta[name="description"]', desc);
+    setMetaTag('meta[property="og:title"]', title);
+    setMetaTag('meta[property="og:description"]', desc);
+    setMetaTag('meta[name="twitter:title"]', title);
+    setMetaTag('meta[name="twitter:description"]', desc);
+  }, [activeCategory, detailResult, allCategoryProducts.length, activeMeasurementWeekLabel]);
 
   const navigateToCategory = (slug: string) => {
     setDetailItemSlug(null);
@@ -573,6 +659,32 @@ export default function App() {
     }
   };
 
+  const handleCopyCarrotDraft = async (result: ProductGraduationResult) => {
+    const sellDate =
+      result.graduationDate && result.remainingMonths !== null && result.remainingMonths > 0
+        ? new Date(Math.max(Date.now(), result.graduationDate.getTime() - 90 * 24 * 60 * 60 * 1000))
+        : null;
+    const draft = [
+      `[판매] ${result.spec.name}`,
+      '',
+      `• 브랜드/구분: ${result.spec.brand} · ${result.spec.subType}`,
+      `• 참고 정가: ${result.spec.priceKrw > 0 ? formatKrw(result.spec.priceKrw) : '품목별 상이'} (판매가는 상태 확인 후 직접 기재)`,
+      `• 예상 사용 기간: ${result.remainingMonths !== null && result.remainingMonths > 0 ? `우리 아이 기준 약 ${result.remainingMonths.toFixed(1)}개월 더 사용 가능` : '현재 한도 도달 기준'}`,
+      `• 권장 정리 시점: ${sellDate ? `${formatShortDate(sellDate)} 전후 (졸업 약 90일 전)` : '확인 필요'}`,
+      `• 공식 사용 한도: ${result.limitingDetail}`,
+      '• 상태/구성품: (실제 사용 기간·세탁 여부·직거래 지역을 적어 주세요)',
+    ].join('\n');
+
+    const ok = await copyTextSafely(draft);
+    if (ok) {
+      setCarrotCopied(true);
+      showToast('당근 판매 글 초안을 복사했습니다.');
+      window.setTimeout(() => setCarrotCopied(false), 2000);
+    } else {
+      showToast('복사에 실패했습니다. 브라우저 권한을 확인해 주세요.');
+    }
+  };
+
   const handleShowAlternatives = (current: ProductGraduationResult) => {
     const better = categoryResults
       .filter(
@@ -653,14 +765,25 @@ export default function App() {
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => setDrawerTab('compare')}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 text-xs font-medium bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg whitespace-nowrap shrink-0 tabular-nums cursor-pointer"
-          >
-            <Bookmark className="w-3.5 h-3.5" strokeWidth={1.6} />
-            <span>비교함 ({compareSlugs.length})</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              aria-expanded={showHelp}
+              onClick={() => setShowHelp((prev) => !prev)}
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 text-xs font-medium text-[#545B56] hover:text-[#1B4332] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <HelpCircle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
+              <span className="hidden sm:inline">도움말</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerTab('compare')}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 text-xs font-medium bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg whitespace-nowrap shrink-0 tabular-nums cursor-pointer"
+            >
+              <Bookmark className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>비교함 ({compareSlugs.length})</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -684,49 +807,66 @@ export default function App() {
           />
         ) : (
           <>
-            {/* Editorial Growth Journal Hero (compact spacing so summary + verdict + links fit cleanly on 360px/390px) */}
-            <section className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#545B56]">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums min-w-0">
-                  {dataSourceMode === 'live' ? (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EBF3EE] border border-[#1B4332]/25 text-[#1B4332] font-semibold">
-                      GenRank v2 라이브 ({activeMeasurementWeekLabel})
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#F4EFE6] border border-[#D2C9B8] text-[#545B56] font-semibold">
-                      주간 스냅샷 표시 중 ({activeMeasurementWeekLabel})
-                    </span>
-                  )}
-                  <a
-                    href={activeCategoryGenrankUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[28px] text-[#1B4332] font-medium hover:underline break-keep"
+            {/* Collapsible help panel (keeps long copy out of the clean mobile first screen) */}
+            {showHelp && (
+              <section
+                aria-label="서비스 안내 및 도움말"
+                className="paper-card p-4 text-xs text-[#545B56] leading-relaxed space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[#1F2421] font-semibold break-keep">{USE_MOMENT_COPY}</p>
+                  <button
+                    type="button"
+                    aria-label="도움말 닫기"
+                    onClick={() => setShowHelp(false)}
+                    className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 flex items-center justify-center text-[#545B56] hover:text-[#1F2421] cursor-pointer"
                   >
-                    <span>출처: GenRank {activeCategory?.label ?? '유모차'}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-                  </a>
+                    <X className="w-4 h-4" strokeWidth={1.7} />
+                  </button>
                 </div>
+                <p className="break-keep">
+                  질병관리청 2017 소아청소년 성장도표와 GenRank.com AI 추천 순위를 결합해 남은 사용 개월·하루당 실제 비용·신품 vs 중고 손익분기를 계산합니다.
+                  제조사 공식 신장·체중 상한이 확인되지 않은 모델은 추정하지 않고 “한도 미등록”으로 표시합니다.
+                </p>
+                <p className="text-[11px] text-[#6E746F] break-keep">
+                  상태 확인: URL에 <code>?simulate=error</code>를 추가하면 오류 화면을, 제품 검색창에 없는 모델명을 입력하면 빈 결과 화면을 확인할 수 있습니다.
+                </p>
+              </section>
+            )}
 
-                <button
-                  type="button"
-                  onClick={() => void fetchSnapshot(false)}
-                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[32px] px-2 text-xs font-medium text-[#1B4332] sm:text-[#545B56] hover:text-[#1B4332] whitespace-nowrap cursor-pointer"
+            {/* Quiet 1-line attribution & live/auto-updated week indicator */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-[#545B56] tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                <span className={dataSourceMode === 'live' ? 'font-semibold text-[#1B4332]' : 'font-semibold text-[#545B56]'}>
+                  {dataSourceMode === 'live'
+                    ? autoWeekUpdated
+                      ? `GenRank 라이브 · 최신 주 자동 반영 (${activeMeasurementWeekLabel})`
+                      : `GenRank v2 라이브 (${activeMeasurementWeekLabel})`
+                    : `주간 스냅샷 표시 중 (${activeMeasurementWeekLabel})`}
+                </span>
+                <span aria-hidden="true" className="text-[#C9BFA9]">·</span>
+                <a
+                  href={activeCategoryGenrankUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[28px] text-[#1B4332] hover:underline whitespace-nowrap"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.6} />
-                  <span>{dataSourceMode === 'snapshot' ? '실시간 재시도' : '데이터 새로고침'}</span>
-                </button>
+                  <span>GenRank {activeCategory?.label ?? '유모차'}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+                </a>
               </div>
 
-              <h1 className="text-[clamp(1.25rem,3vw,1.9rem)] font-bold text-[#1F2421] leading-[1.22] tracking-tight max-w-3xl break-keep [text-wrap:balance]">
-                AI가 1위로 추천한 그 육아템, 우리 아이는 몇 달 뒤에 작아질까요?
-              </h1>
-              <p className="text-xs sm:text-[13px] text-[#545B56] leading-relaxed max-w-3xl break-keep">
-                {USE_MOMENT_COPY}
-              </p>
-            </section>
+              <button
+                type="button"
+                onClick={() => void fetchSnapshot(false)}
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[30px] px-2 text-[11px] sm:text-xs font-medium text-[#545B56] hover:text-[#1B4332] whitespace-nowrap cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.6} />
+                <span>{dataSourceMode === 'snapshot' ? '실시간 재시도' : '새로고침'}</span>
+              </button>
+            </div>
 
-            {/* Collapsible 1-line child summary bar */}
+            {/* ① First-screen element 1: 1-line child profile input */}
             <ChildInputBar
               child={child}
               onChangeChild={setChild}
@@ -737,16 +877,8 @@ export default function App() {
               justSavedLog={justSavedLog}
             />
 
-            {/* Revisit value strip immediately visible on first screen */}
-            <GrowthLogStrip
-              logs={growthLogs}
-              onSaveLog={handleSaveGrowthLog}
-              onOpenHistory={() => setDrawerTab('log')}
-              justSavedLog={justSavedLog}
-            />
-
-            {/* Main content states: Error / Loading / Fallback / Empty / Data */}
-            {apiError ? (
+            {/* Main content states: Error (with snapshot preview below) / Loading / Empty / Data */}
+            {apiError && (
               <ApiErrorState
                 message={apiError}
                 onRetry={() => void fetchSnapshot(false)}
@@ -756,14 +888,16 @@ export default function App() {
                   setFallbackBannerReason('manual_snapshot');
                 }}
               />
-            ) : loading ? (
+            )}
+
+            {loading ? (
               <div className="space-y-3">
                 {slowLoading && <SlowLoadingBanner />}
                 <LoadingSkeleton />
               </div>
             ) : activeCategory ? (
-              <div className="space-y-3.5 sm:space-y-4">
-                {fallbackBannerReason && (
+              <div className="space-y-4">
+                {!apiError && fallbackBannerReason && (
                   <FallbackSnapshotBanner
                     measurementWeek={activeMeasurementWeekLabel}
                     reason={fallbackBannerReason}
@@ -779,14 +913,20 @@ export default function App() {
                   />
                 ) : (
                   <>
+                    {/* ② First-screen element 2 & 3: Hero graduation ruler card + primary actions */}
                     <GraduationVerdictBanner
                       result={selectedResult}
                       productOptions={allCategoryProducts}
+                      child={child}
                       onSelectProduct={setSelectedSlug}
                       measurementWeekLabel={activeMeasurementWeekLabel}
                       categoryGenrankUrl={activeCategoryGenrankUrl}
+                      onCopyCarrotDraft={(res) => void handleCopyCarrotDraft(res)}
+                      onCompareNextStage={handleShowAlternatives}
+                      carrotCopied={carrotCopied}
                     />
 
+                    {/* Simplified 2-3 char tabbed visualizations (곡선 / 수명 / 가성비) */}
                     <ChartsTabCard
                       activeTab={chartTab}
                       onChangeTab={setChartTab}
@@ -802,10 +942,33 @@ export default function App() {
                       measurementWeekLabel={activeMeasurementWeekLabel}
                     />
 
-                    <ThreeKeyFactsCard
+                    {/* Compact 1-line revisit growth log bar moved below the hero/chart */}
+                    <GrowthLogStrip
+                      logs={growthLogs}
+                      onSaveLog={handleSaveGrowthLog}
+                      onOpenHistory={() => setDrawerTab('log')}
+                      justSavedLog={justSavedLog}
+                    />
+
+                    {/* 2 shareable reversal data discovery cards */}
+                    <InsightBanner
                       category={activeCategory}
                       results={allCategoryProducts}
                       selectedResult={selectedResult}
+                      child={child}
+                      kdca={kdca}
+                      measurementWeek={activeMeasurementWeekLabel}
+                      isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
+                      onJumpToBetterValue={handleJumpToBetterValue}
+                      onNotify={showToast}
+                    />
+
+                    {/* 3 key calculated facts (longest/shortest, AI #1 vs #2 cost multiple, P90 fastest) */}
+                    <ThreeKeyFactsCard
+                      category={activeCategory}
+                      results={allCategoryProducts}
+                      child={child}
+                      kdca={kdca}
                       measurementWeek={activeMeasurementWeekLabel}
                       isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
                       onSelectProduct={handleSelectProductAndScroll}
@@ -842,21 +1005,12 @@ export default function App() {
                         engines={snapshot.engines}
                       />
                     ) : (
-                      <div className="space-y-3">
-                        <InsightBanner
-                          category={activeCategory}
-                          results={allCategoryProducts}
-                          measurementWeek={activeMeasurementWeekLabel}
-                          isLive={Boolean(snapshot.liveRankings?.[activeCategory.slug])}
-                          onJumpToBetterValue={handleJumpToBetterValue}
-                        />
-
-                        <details
-                          open={isRankListOpen}
-                          onToggle={(e) => setIsRankListOpen(e.currentTarget.open)}
-                          className="group bg-[#FFFFFF] border border-[#E5DFD3] rounded-xl overflow-hidden"
-                        >
-                          <summary className="list-none flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer hover:bg-[#FBF8F3] transition-colors">
+                      <details
+                        open={isRankListOpen}
+                        onToggle={(e) => setIsRankListOpen(e.currentTarget.open)}
+                        className="group paper-card overflow-hidden"
+                      >
+                        <summary className="list-none flex items-center justify-between gap-3 px-4 py-3.5 min-h-[48px] cursor-pointer hover:bg-[#FBF8F3] transition-colors">
                             <div className="min-w-0">
                               <span className="text-sm font-bold text-[#1F2421]">
                                 전체 제품 비교 · 원본 AI 순위 목록 ({allCategoryProducts.length}개)
@@ -926,8 +1080,7 @@ export default function App() {
                               />
                             )}
                           </div>
-                        </details>
-                      </div>
+                      </details>
                     )}
 
                     <GenRankInsightsPanel

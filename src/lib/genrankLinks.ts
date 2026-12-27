@@ -48,3 +48,35 @@ export function formatMeasurementWeekLabel(
   }
   return w || datePart || '2026-W52 · 2026-12-20';
 }
+
+/**
+ * Normalizes a week string (ISO week like `2026-W52` or date like `2026-12-28`)
+ * into a comparable YYYY-MM-DD key so newer snapshots can be safely selected.
+ */
+export function normalizeWeekToDateKey(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  const dateMatch = trimmed.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (dateMatch) {
+    return `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`;
+  }
+  const isoWeekMatch = trimmed.match(/(\d{4})-W(\d{1,2})/i);
+  if (isoWeekMatch) {
+    const year = Number(isoWeekMatch[1]);
+    const week = Number(isoWeekMatch[2]);
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const day = jan4.getUTCDay() || 7;
+    const monday = new Date(jan4.getTime() + ((week - 1) * 7 - (day - 1)) * 86400000);
+    return monday.toISOString().slice(0, 10);
+  }
+  return '';
+}
+
+export function isWeekNewer(candidate?: string | null, baseline?: string | null): boolean {
+  const cKey = normalizeWeekToDateKey(candidate);
+  if (!cKey) return false;
+  const bKey = normalizeWeekToDateKey(baseline);
+  if (!bKey) return true;
+  return cKey > bKey;
+}
+

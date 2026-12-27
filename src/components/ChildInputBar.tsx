@@ -167,7 +167,7 @@ export function ChildInputBar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectCategory(cat.slug)}
-                className={`min-h-[38px] px-3.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[38px] px-3.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#1B4332] text-[#FFFFFF]'
                     : 'bg-[#F4EFE6] text-[#545B56] hover:text-[#1F2421]'
@@ -189,7 +189,7 @@ export function ChildInputBar({
             type="button"
             aria-expanded={isExpanded}
             onClick={() => (isExpanded ? handleApplyAndCollapse() : handleOpenEdit())}
-            className={`inline-flex items-center gap-1 min-h-[38px] px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1 min-h-[44px] sm:min-h-[38px] px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               isExpanded
                 ? 'bg-[#1B4332] text-[#FFFFFF] border-[#1B4332]'
                 : 'bg-[#FBF8F3] text-[#1B4332] border-[#D2C9B8] hover:bg-[#F4EFE6]'

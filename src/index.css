@@ -18,6 +18,7 @@
   --expired: #9B2C2C;
   --expired-soft: #F8ECEC;
   --ruler-tick: #C9BFA9;
+  --paper-shadow: 0 1px 0 rgba(31, 36, 33, 0.04);
 }
 
 @layer base {
@@ -49,34 +50,118 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Warm pediatric ruler background strip along header/sections */
+/* Warm pediatric paper ruler edge along header and hero calendar cards */
 .ruler-edge-bottom {
-  background-image: repeating-linear-gradient(
-    to right,
-    var(--ruler-tick) 0,
-    var(--ruler-tick) 1px,
-    transparent 1px,
-    transparent 8px
-  ),
-  repeating-linear-gradient(
-    to right,
-    var(--line-strong) 0,
-    var(--line-strong) 1px,
-    transparent 1px,
-    transparent 40px
-  );
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--ruler-tick) 0,
+      var(--ruler-tick) 1px,
+      transparent 1px,
+      transparent 8px
+    ),
+    repeating-linear-gradient(
+      to right,
+      var(--line-strong) 0,
+      var(--line-strong) 1px,
+      transparent 1px,
+      transparent 40px
+    );
   background-size: 100% 5px, 100% 10px;
   background-position: bottom left, bottom left;
   background-repeat: no-repeat;
+}
+
+.ruler-edge-top {
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--ruler-tick) 0,
+      var(--ruler-tick) 1px,
+      transparent 1px,
+      transparent 8px
+    ),
+    repeating-linear-gradient(
+      to right,
+      var(--line-strong) 0,
+      var(--line-strong) 1px,
+      transparent 1px,
+      transparent 40px
+    );
+  background-size: 100% 4px, 100% 9px;
+  background-position: top left, top left;
+  background-repeat: no-repeat;
+}
+
+/* Subtle paper calendar perforation divider */
+.paper-divider {
+  border-top: 1px dashed var(--line-strong);
+}
+
+/* Editorial flat paper card */
+.paper-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--paper-shadow);
 }
 
 /* Graph-paper faint rule for pediatric journal growth chart canvas */
 .chart-paper-grid {
   background-color: var(--surface);
   background-image:
-    linear-gradient(to right, rgba(229, 223, 211, 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(229, 223, 211, 0.35) 1px, transparent 1px);
+    linear-gradient(to right, rgba(229, 223, 211, 0.38) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(229, 223, 211, 0.38) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+/* Paper range slider styling for break-even ratio control */
+input[type="range"].ruler-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].ruler-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    rgba(27, 67, 50, 0.25),
+    rgba(27, 67, 50, 0.55)
+  );
+  border: 1px solid var(--line-strong);
+}
+
+input[type="range"].ruler-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border-radius: 999px;
+  background: var(--forest);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(31, 36, 33, 0.25);
+}
+
+input[type="range"].ruler-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(27, 67, 50, 0.3);
+  border: 1px solid var(--line-strong);
+}
+
+input[type="range"].ruler-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--forest);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(31, 36, 33, 0.25);
 }
 
 /* Hide scrollbars cleanly on horizontal mobile chip strips */
