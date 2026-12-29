@@ -43,7 +43,15 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 | :---: | :---: |
 | ![모바일 390px](docs/screenshots/mobile-390.png) | ![모바일 360px](docs/screenshots/mobile-360.png) |
 
-> v5 추가 캡처 슬롯(로컬·배포 화면 캡처 후 저장 예정): `docs/screenshots/mobile-390-share-card.png` (공유 카드 1080×1350 모달), `docs/screenshots/desktop-weekly-shift.png` (첫 화면 주간 순위 변동 시계).
+| 공유 카드 모달 (모바일 390px) |
+| :---: |
+| ![공유 카드 모달](docs/screenshots/mobile-390-share-card.png) |
+| `졸업 카드 만들기` 버튼으로 여는 1080×1350 공유 카드 미리보기 모달 |
+
+| 첫 화면 주간 순위 변동 시계 (PC 1440×900) |
+| :---: |
+| ![첫 화면 주간 순위 변동 시계](docs/screenshots/desktop-weekly-shift.png) |
+| 주간 헤드라인 변동과 급상승·급하강 상위 3개를 보여 주는 첫 화면 |
 
 ---
 
