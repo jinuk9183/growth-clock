@@ -1,3 +1,4 @@
+// 역할: GenRank API v2 서버 프록시, 측정 주 단위 메모리·파일 캐시, /api/rank-shift 주간 순위 변동 계산기
 import fs from 'fs';
 import path from 'path';
 
@@ -7,8 +8,105 @@ const ALLOWED_CATEGORY_SLUGS = new Set([
   'products-baby-clothing',
 ]);
 
+const CATEGORY_LABELS: Record<string, string> = {
+  'products-baby-strollers': '카시트·유모차',
+  'products-baby': '아기띠',
+  'products-baby-clothing': '유아동 의류',
+};
+
 const DEFAULT_BASE_URL = 'https://www.genrank.com/api/v2';
 const SNAPSHOT_PATH = path.resolve(process.cwd(), 'data', 'genrank-snapshot.json');
+const WEEKLY_CACHE_DIR = path.resolve(process.cwd(), 'data', 'weekly-cache');
+const CACHE_CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1시간 동안 같은 측정 주 캐시 재사용
+
+interface CachedWeeklyEntry {
+  weekKey: string;
+  savedAt: string;
+  checkedAtMs: number;
+  mode: 'live' | 'snapshot';
+  methodologyVersion: string | null;
+  snapshot: Record<string, unknown>;
+}
+
+const memoryCacheByWeek = new Map<string, CachedWeeklyEntry>();
+let latestMemoryEntry: CachedWeeklyEntry | null = null;
+
+function sanitizeWeekKey(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '2026-W52';
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  return cleaned || '2026-W52';
+}
+
+function getCacheFilePath(weekKey: string): string {
+  const safeKey = sanitizeWeekKey(weekKey);
+  const resolved = path.resolve(WEEKLY_CACHE_DIR, `${safeKey}.json`);
+  if (!resolved.startsWith(WEEKLY_CACHE_DIR + path.sep)) {
+    throw new Error('Invalid weekly cache path');
+  }
+  return resolved;
+}
+
+function readWeeklyCacheFile(weekKey: string): CachedWeeklyEntry | null {
+  try {
+    const filePath = getCacheFilePath(weekKey);
+    if (!fs.existsSync(filePath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as CachedWeeklyEntry;
+    if (parsed && parsed.snapshot && typeof parsed.weekKey === 'string') {
+      memoryCacheByWeek.set(parsed.weekKey, parsed);
+      return parsed;
+    }
+  } catch {
+    // Serverless 읽기 전용 환경 등에서는 조용히 무시
+  }
+  return null;
+}
+
+function writeWeeklyCacheFile(entry: CachedWeeklyEntry): void {
+  memoryCacheByWeek.set(entry.weekKey, entry);
+  latestMemoryEntry = entry;
+  try {
+    fs.mkdirSync(WEEKLY_CACHE_DIR, { recursive: true });
+    fs.writeFileSync(getCacheFilePath(entry.weekKey), JSON.stringify(entry, null, 2), 'utf-8');
+  } catch {
+    // Serverless 읽기 전용 파일시스템에서는 메모리 캐시만 유지
+  }
+}
+
+function listPreviousCacheWeek(currentWeekKey: string): CachedWeeklyEntry | null {
+  const candidates = new Map<string, CachedWeeklyEntry>();
+  for (const [key, val] of memoryCacheByWeek.entries()) {
+    if (key !== currentWeekKey) candidates.set(key, val);
+  }
+  try {
+    if (fs.existsSync(WEEKLY_CACHE_DIR)) {
+      const files = fs.readdirSync(WEEKLY_CACHE_DIR).filter((f) => f.endsWith('.json'));
+      for (const file of files) {
+        const key = file.replace(/\.json$/, '');
+        if (key === currentWeekKey || candidates.has(key)) continue;
+        const entry = readWeeklyCacheFile(key);
+        if (entry) candidates.set(entry.weekKey, entry);
+      }
+    }
+  } catch {
+    // 무시
+  }
+  const older = Array.from(candidates.keys())
+    .filter((k) => k < currentWeekKey)
+    .sort()
+    .reverse();
+  if (older.length > 0) return candidates.get(older[0]) ?? null;
+  return null;
+}
+
+function extractIsoWeekKey(snapshot: Record<string, unknown>, weekStart?: string | null): string {
+  if (weekStart && /^\d{4}-\d{2}-\d{2}/.test(weekStart)) {
+    return sanitizeWeekKey(weekStart.slice(0, 10));
+  }
+  if (typeof snapshot.measurementWeek === 'string' && snapshot.measurementWeek.trim()) {
+    return sanitizeWeekKey(snapshot.measurementWeek);
+  }
+  return '2026-W52';
+}
 
 export function loadLocalSnapshot(): Record<string, unknown> {
   const raw = fs.readFileSync(SNAPSHOT_PATH, 'utf-8');
@@ -294,11 +392,61 @@ export async function getMergedGenRankPayload(): Promise<{
     weekStart: string | null;
     methodologyVersion: string | null;
     liveRankingsCount: number;
+    cacheHit?: boolean;
   };
 }> {
-  const local = loadLocalSnapshot();
-  const fetchedAt = new Date().toISOString();
+  const now = Date.now();
+  const hasApiKey = Boolean(process.env.GENRANK_API_KEY?.trim());
 
+  // 1) 메모리 캐시가 신선하면 업스트림을 매 요청마다 부르지 않고 즉시 반환
+  if (latestMemoryEntry && now - latestMemoryEntry.checkedAtMs < CACHE_CHECK_INTERVAL_MS) {
+    const liveMap = latestMemoryEntry.snapshot.liveRankings as Record<string, unknown> | undefined;
+    const liveCount = liveMap ? Object.keys(liveMap).length : 0;
+    return {
+      snapshot: latestMemoryEntry.snapshot,
+      meta: {
+        mode: latestMemoryEntry.mode,
+        fallbackReason: latestMemoryEntry.mode === 'snapshot' ? 'snapshot_cached' : null,
+        fetchedAt: latestMemoryEntry.savedAt,
+        weekStart: latestMemoryEntry.weekKey,
+        methodologyVersion: latestMemoryEntry.methodologyVersion,
+        liveRankingsCount: liveCount,
+        cacheHit: true,
+      },
+    };
+  }
+
+  const local = loadLocalSnapshot();
+  const localWeekKey = extractIsoWeekKey(local);
+
+  // API 키가 없는 환경에서는 로컬 스냅샷(및 기존 파일 캐시) 반환
+  if (!hasApiKey) {
+    const fileCached = readWeeklyCacheFile(localWeekKey);
+    const entry: CachedWeeklyEntry = fileCached ?? {
+      weekKey: localWeekKey,
+      savedAt: typeof local.measuredAt === 'string' ? local.measuredAt : new Date(now).toISOString(),
+      checkedAtMs: now,
+      mode: 'snapshot',
+      methodologyVersion: null,
+      snapshot: local,
+    };
+    entry.checkedAtMs = now;
+    writeWeeklyCacheFile(entry);
+    return {
+      snapshot: entry.snapshot,
+      meta: {
+        mode: 'snapshot',
+        fallbackReason: 'snapshot_default',
+        fetchedAt: entry.savedAt,
+        weekStart: null,
+        methodologyVersion: null,
+        liveRankingsCount: 0,
+        cacheHit: Boolean(fileCached),
+      },
+    };
+  }
+
+  const fetchedAt = new Date(now).toISOString();
   const settled = await Promise.allSettled(
     TARGET_RANKING_SLUGS.map(async (slug) => {
       const res = await fetchGenRankEndpoint(`categories/${slug}/rankings`, {
@@ -341,15 +489,45 @@ export async function getMergedGenRankPayload(): Promise<{
   const liveRankingsCount = Object.keys(liveRankings).length;
 
   if (liveRankingsCount === 0) {
-    return {
+    // 직전 파일 캐시가 있으면 우선 유지, 없으면 번들 스냅샷 폴백
+    const fallbackEntry: CachedWeeklyEntry = latestMemoryEntry ?? {
+      weekKey: localWeekKey,
+      savedAt: typeof local.measuredAt === 'string' ? local.measuredAt : fetchedAt,
+      checkedAtMs: now,
+      mode: 'snapshot',
+      methodologyVersion: null,
       snapshot: local,
+    };
+    return {
+      snapshot: fallbackEntry.snapshot,
       meta: {
-        mode: 'snapshot',
+        mode: fallbackEntry.mode,
         fallbackReason: firstFailureReason ?? 'rankings_unavailable',
         fetchedAt,
-        weekStart: null,
-        methodologyVersion: null,
+        weekStart: fallbackEntry.mode === 'live' ? fallbackEntry.weekKey : null,
+        methodologyVersion: fallbackEntry.methodologyVersion,
         liveRankingsCount: 0,
+        cacheHit: false,
+      },
+    };
+  }
+
+  const newWeekKey = extractIsoWeekKey(local, weekStart);
+  const existingForWeek = memoryCacheByWeek.get(newWeekKey) ?? readWeeklyCacheFile(newWeekKey);
+  if (existingForWeek && existingForWeek.mode === 'live') {
+    existingForWeek.checkedAtMs = now;
+    memoryCacheByWeek.set(newWeekKey, existingForWeek);
+    latestMemoryEntry = existingForWeek;
+    return {
+      snapshot: existingForWeek.snapshot,
+      meta: {
+        mode: 'live',
+        fallbackReason: null,
+        fetchedAt: existingForWeek.savedAt,
+        weekStart: newWeekKey,
+        methodologyVersion: existingForWeek.methodologyVersion,
+        liveRankingsCount,
+        cacheHit: true,
       },
     };
   }
@@ -360,15 +538,159 @@ export async function getMergedGenRankPayload(): Promise<{
     liveRankings,
   };
 
+  writeWeeklyCacheFile({
+    weekKey: newWeekKey,
+    savedAt: fetchedAt,
+    checkedAtMs: now,
+    mode: 'live',
+    methodologyVersion,
+    snapshot: payload,
+  });
+
   return {
     snapshot: payload,
     meta: {
       mode: 'live',
       fallbackReason: null,
       fetchedAt,
-      weekStart,
+      weekStart: newWeekKey,
       methodologyVersion,
       liveRankingsCount,
+      cacheHit: false,
     },
+  };
+}
+
+interface RawRankingLike {
+  slug: string;
+  name: string;
+  rank: number;
+  prevRank?: number | null;
+  previous_rank?: number | null;
+  aiScore?: number;
+  score?: number;
+}
+
+export async function getWeeklyRankShiftPayload(categorySlug?: string | null) {
+  const targetSlug = sanitizeCategorySlug(categorySlug) ?? 'products-baby-strollers';
+  const { snapshot, meta } = await getMergedGenRankPayload();
+
+  const categories = Array.isArray(snapshot.categories)
+    ? (snapshot.categories as Array<Record<string, unknown>>)
+    : [];
+  const catMeta = categories.find((c) => c.slug === targetSlug);
+  const liveMap = (snapshot.liveRankings ?? {}) as Record<string, LiveCategoryRankings>;
+  const liveCat = liveMap[targetSlug];
+
+  const weekKey =
+    (liveCat?.weekStart && sanitizeWeekKey(liveCat.weekStart)) ||
+    (meta.weekStart && sanitizeWeekKey(meta.weekStart)) ||
+    extractIsoWeekKey(snapshot);
+  const measuredAt =
+    typeof snapshot.measuredAt === 'string' && snapshot.measuredAt.length >= 10
+      ? snapshot.measuredAt.slice(0, 10)
+      : '2026-12-20';
+  const genrankUrl =
+    typeof catMeta?.genrankUrl === 'string' && catMeta.genrankUrl.startsWith('https://')
+      ? catMeta.genrankUrl
+      : `https://www.genrank.com/ko-kr/c/${targetSlug}`;
+  const categoryLabel =
+    typeof catMeta?.label === 'string' && catMeta.label.trim()
+      ? catMeta.label.trim()
+      : CATEGORY_LABELS[targetSlug] ?? targetSlug;
+
+  const previousEntry = listPreviousCacheWeek(weekKey);
+  const prevRankMap = new Map<string, number>();
+  let prevTopItem: RawRankingLike | null = null;
+
+  if (previousEntry) {
+    const prevLive = (previousEntry.snapshot.liveRankings as Record<string, LiveCategoryRankings> | undefined)?.[targetSlug];
+    const prevCats = Array.isArray(previousEntry.snapshot.categories)
+      ? (previousEntry.snapshot.categories as Array<Record<string, unknown>>)
+      : [];
+    const prevCat = prevCats.find((c) => c.slug === targetSlug);
+    const prevRows = (prevLive?.rankings ?? (Array.isArray(prevCat?.rankings) ? prevCat.rankings : [])) as RawRankingLike[];
+    for (const row of prevRows) {
+      if (row && typeof row.slug === 'string' && typeof row.rank === 'number') {
+        prevRankMap.set(row.slug, row.rank);
+        if (!prevTopItem || row.rank < prevTopItem.rank) prevTopItem = row;
+      }
+    }
+  }
+
+  const currentRows: RawRankingLike[] = liveCat?.rankings?.length
+    ? liveCat.rankings.map((r) => ({
+        slug: r.slug,
+        name: r.name,
+        rank: r.rank,
+        prevRank: r.previous_rank,
+        aiScore: r.score,
+      }))
+    : (Array.isArray(catMeta?.rankings) ? (catMeta.rankings as RawRankingLike[]) : []);
+
+  let hasPreviousData = previousEntry !== null && prevRankMap.size > 0;
+  const computed = currentRows
+    .filter((r) => typeof r.rank === 'number' && Number.isFinite(r.rank))
+    .sort((a, b) => a.rank - b.rank)
+    .map((row) => {
+      const apiPrev =
+        typeof row.prevRank === 'number'
+          ? row.prevRank
+          : typeof row.previous_rank === 'number'
+            ? row.previous_rank
+            : null;
+      const effectivePrev = prevRankMap.get(row.slug) ?? apiPrev;
+      if (effectivePrev !== null && Number.isFinite(effectivePrev)) {
+        hasPreviousData = true;
+      }
+      const delta = effectivePrev !== null && Number.isFinite(effectivePrev) ? effectivePrev - row.rank : null;
+      return {
+        slug: row.slug,
+        name: row.name,
+        rank: row.rank,
+        prevRank: effectivePrev ?? null,
+        delta,
+        aiScore: typeof row.aiScore === 'number' ? row.aiScore : typeof row.score === 'number' ? row.score : 0,
+      };
+    });
+
+  if (!prevTopItem && hasPreviousData) {
+    const prevTopCandidate = computed
+      .filter((r) => r.prevRank !== null)
+      .sort((a, b) => (a.prevRank ?? 999) - (b.prevRank ?? 999))[0];
+    if (prevTopCandidate) {
+      prevTopItem = {
+        slug: prevTopCandidate.slug,
+        name: prevTopCandidate.name,
+        rank: prevTopCandidate.prevRank ?? 1,
+      };
+    }
+  }
+
+  const currentTop = computed[0] ?? null;
+  const topRisers = computed
+    .filter((r) => r.delta !== null && r.delta > 0)
+    .sort((a, b) => (b.delta ?? 0) - (a.delta ?? 0) || a.rank - b.rank)
+    .slice(0, 3);
+  const topFallers = computed
+    .filter((r) => r.delta !== null && r.delta < 0)
+    .sort((a, b) => (a.delta ?? 0) - (b.delta ?? 0) || a.rank - b.rank)
+    .slice(0, 3);
+
+  return {
+    categorySlug: targetSlug,
+    categoryLabel,
+    genrankUrl,
+    weekKey,
+    measuredAt,
+    previousWeekKey: previousEntry?.weekKey ?? null,
+    sourceMode: liveCat?.rankings?.length ? ('live' as const) : ('snapshot' as const),
+    hasPreviousData,
+    topRisers,
+    topFallers,
+    prevTopSlug: prevTopItem?.slug ?? null,
+    currentTopSlug: currentTop?.slug ?? null,
+    prevTopName: prevTopItem?.name ?? null,
+    currentTopName: currentTop?.name ?? null,
   };
 }

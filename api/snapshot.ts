@@ -5,7 +5,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const url = new URL(req.url ?? '/api/snapshot', 'http://localhost');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
-  if (url.searchParams.get('simulate') === 'error') {
+  if (url.searchParams.get('simulate') === 'error' || url.searchParams.get('state') === 'error') {
     res.statusCode = 503;
     res.end(
       JSON.stringify({

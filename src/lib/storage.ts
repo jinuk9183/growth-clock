@@ -54,7 +54,10 @@ export function loadSavedChildProfile(): ChildProfile | null {
       typeof parsed.weightKg === 'number' &&
       typeof parsed.birthDate === 'string'
     ) {
-      return parsed as ChildProfile;
+      return {
+        ...(parsed as ChildProfile),
+        name: typeof parsed.name === 'string' ? parsed.name.slice(0, 16) : undefined,
+      };
     }
     return null;
   } catch {

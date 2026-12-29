@@ -1,3 +1,4 @@
+// 역할: 아이 성별·월령·키·몸무게·이름(선택) 1줄 요약 바 및 펼침형 입력 폼 컴포넌트
 import { useEffect, useState } from 'react';
 import { BookmarkPlus, Check, Pencil } from 'lucide-react';
 import { ageMonthsToBirthDate, birthDateToAgeMonths } from '../lib/growth';
@@ -26,12 +27,17 @@ export function ChildInputBar({
   const [ageInputMode, setAgeInputMode] = useState<'months' | 'birthDate'>('months');
 
   // Local draft state for smooth editing without mid-keystroke clamping
+  const [nameDraft, setNameDraft] = useState<string>(child.name ?? '');
   const [sexDraft, setSexDraft] = useState<Sex>(child.sex);
   const [birthDateDraft, setBirthDateDraft] = useState<string>(child.birthDate);
   const [ageDraft, setAgeDraft] = useState<string>(() => String(Math.round(child.ageMonths)));
   const [heightDraft, setHeightDraft] = useState<string>(() => String(child.heightCm));
   const [weightDraft, setWeightDraft] = useState<string>(() => String(child.weightKg));
   const [editingField, setEditingField] = useState<'age' | 'height' | 'weight' | null>(null);
+
+  useEffect(() => {
+    setNameDraft(child.name ?? '');
+  }, [child.name]);
 
   useEffect(() => {
     setSexDraft(child.sex);
@@ -136,6 +142,7 @@ export function ChildInputBar({
     setWeightDraft(String(nextWeight));
 
     onChangeChild({
+      name: nameDraft.trim() || undefined,
       sex: sexDraft,
       ageMonths: nextAge,
       birthDate: nextBirth,
@@ -182,6 +189,7 @@ export function ChildInputBar({
         {/* Thin 1-line child summary + [수정] button */}
         <div className="flex items-center justify-between sm:justify-end gap-2.5 min-w-0">
           <p className="text-xs sm:text-sm font-medium text-[#1F2421] tabular-nums truncate">
+            {child.name?.trim() ? `${child.name.trim()} · ` : ''}
             {child.sex === 'male' ? '남아' : '여아'} · {Math.round(child.ageMonths)}개월 ·{' '}
             {child.heightCm}cm · {child.weightKg}kg
           </p>
@@ -218,6 +226,25 @@ export function ChildInputBar({
       >
         <div className="overflow-hidden">
           <div className="p-4 sm:p-5 bg-[#FBF8F3]/60 space-y-4">
+            {/* Optional child name for personalized graduation share card */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+              <label htmlFor="child-name-input" className="text-xs text-[#545B56] whitespace-nowrap shrink-0">
+                아이 이름 (선택 · 공유 카드 표시)
+              </label>
+              <input
+                id="child-name-input"
+                type="text"
+                maxLength={16}
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleApplyAndCollapse();
+                }}
+                placeholder="비우면 '우리 아이'로 표시"
+                className="w-full sm:max-w-[240px] min-h-[44px] px-3 bg-[#FFFFFF] border border-[#D2C9B8] rounded-lg text-sm text-[#1F2421] placeholder:text-[#868C87]"
+              />
+            </div>
+
             <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-4">
               {/* Sex */}
               <div className="col-span-2 sm:col-span-1 lg:col-span-3">

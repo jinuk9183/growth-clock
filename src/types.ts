@@ -137,11 +137,38 @@ export interface GenRankSnapshot {
 }
 
 export interface ChildProfile {
+  name?: string;
   sex: Sex;
   ageMonths: number;
   birthDate: string;
   heightCm: number;
   weightKg: number;
+}
+
+export interface RankShiftItem {
+  slug: string;
+  name: string;
+  rank: number;
+  prevRank: number | null;
+  delta: number | null; // positive = moved up (e.g. 3 -> 2 = +1)
+  aiScore: number;
+}
+
+export interface RankShiftCategoryPayload {
+  categorySlug: string;
+  categoryLabel: string;
+  genrankUrl: string;
+  weekKey: string;
+  measuredAt: string;
+  previousWeekKey: string | null;
+  sourceMode: 'live' | 'snapshot';
+  hasPreviousData: boolean;
+  topRisers: RankShiftItem[];
+  topFallers: RankShiftItem[];
+  prevTopSlug: string | null;
+  currentTopSlug: string | null;
+  prevTopName: string | null;
+  currentTopName: string | null;
 }
 
 export type GraduationStatus = 'safe' | 'soon' | 'expired' | 'unregistered';

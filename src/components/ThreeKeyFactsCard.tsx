@@ -1,3 +1,4 @@
+// 역할: 최장·최단 수명, AI #1 vs #2 하루 비용 배수, P90 최단 졸업 TOP 1 실계산 요약 카드 컴포넌트
 import { ArrowUpRight } from 'lucide-react';
 import {
   evaluateProductGraduation,

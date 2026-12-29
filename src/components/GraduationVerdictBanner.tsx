@@ -1,4 +1,5 @@
-import { ArrowRight, ArrowUpRight, Check, Copy } from 'lucide-react';
+// 역할: 종이 줄자·캘린더 콘셉트 졸업 결론 히어로 카드 및 대표 액션 버튼(당근 글 복사·다음 단계 비교·졸업 카드 만들기) 컴포넌트
+import { ArrowRight, ArrowUpRight, Check, Copy, ImagePlus } from 'lucide-react';
 import { formatKrw } from '../lib/growth';
 import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { ChildProfile, ProductGraduationResult } from '../types';
@@ -12,6 +13,7 @@ interface GraduationVerdictBannerProps {
   categoryGenrankUrl: string;
   onCopyCarrotDraft: (result: ProductGraduationResult) => void;
   onCompareNextStage: (result: ProductGraduationResult) => void;
+  onOpenShareCard: () => void;
   carrotCopied?: boolean;
 }
 
@@ -280,6 +282,7 @@ export function GraduationVerdictBanner({
   categoryGenrankUrl,
   onCopyCarrotDraft,
   onCompareNextStage,
+  onOpenShareCard,
   carrotCopied = false,
 }: GraduationVerdictBannerProps) {
   if (!result) return null;
@@ -422,15 +425,15 @@ export function GraduationVerdictBanner({
         <GrowthRulerSvg metric={rulerMetric} isExpired={isExpired} isSoon={isSoon} />
       )}
 
-      {/* Primary Hero Actions: Copy Carrot Draft + Compare Next Stage */}
-      <div className="grid grid-cols-2 gap-2.5 pt-1">
+      {/* Primary Hero Actions: Copy Carrot Draft + Compare Next Stage + Graduation Share Card */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
         <button
           type="button"
           onClick={() => onCopyCarrotDraft(result)}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-lg bg-[#FFFFFF] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1F2421] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
         >
           {carrotCopied ? (
-            <Check className="w-4 h-4 shrink-0" strokeWidth={2} />
+            <Check className="w-4 h-4 shrink-0 text-[#1B4332]" strokeWidth={2} />
           ) : (
             <Copy className="w-4 h-4 shrink-0" strokeWidth={1.7} />
           )}
@@ -440,10 +443,19 @@ export function GraduationVerdictBanner({
         <button
           type="button"
           onClick={() => onCompareNextStage(result)}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg bg-[#FBF8F3] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1B4332] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-lg bg-[#FBF8F3] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1B4332] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
         >
           <span>다음 단계 비교</span>
           <ArrowRight className="w-4 h-4 shrink-0" strokeWidth={1.7} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenShareCard}
+          className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
+        >
+          <ImagePlus className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+          <span>졸업 카드 만들기</span>
         </button>
       </div>
 

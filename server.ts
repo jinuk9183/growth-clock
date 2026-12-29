@@ -6,6 +6,7 @@ import { createServer as createViteServer } from 'vite';
 import {
   fetchGenRankEndpoint,
   getMergedGenRankPayload,
+  getWeeklyRankShiftPayload,
   loadLocalSnapshot,
   normalizeLiveCategoriesPayload,
   sanitizeCategorySlug,
@@ -27,7 +28,7 @@ async function start() {
   // Main combined GenRank API v2 payload (live if GENRANK_API_KEY valid, otherwise weekly snapshot)
   app.get('/api/snapshot', async (req, res) => {
     try {
-      if (req.query.simulate === 'error') {
+      if (req.query.simulate === 'error' || req.query.state === 'error') {
         res.status(503).json({
           ok: false,
           error: 'GenRank.com API 응답이 지연되고 있습니다. 저장된 주간 스냅샷으로 전환할 수 있습니다.',
@@ -36,7 +37,26 @@ async function start() {
         return;
       }
 
+      if (req.query.state === 'slow') {
+        await new Promise((resolve) => setTimeout(resolve, 4500));
+      }
+
       const { snapshot, meta } = await getMergedGenRankPayload();
+      if (req.query.state === 'empty') {
+        const emptySnapshot = {
+          ...snapshot,
+          categories: Array.isArray(snapshot.categories)
+            ? (snapshot.categories as Array<Record<string, unknown>>).map((c) => ({
+                ...c,
+                rankings: [],
+              }))
+            : [],
+          liveRankings: {},
+        };
+        res.json({ ok: true, meta: { ...meta, liveRankingsCount: 0 }, data: emptySnapshot });
+        return;
+      }
+
       res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
       res.json({
         ok: true,
@@ -99,6 +119,18 @@ async function start() {
       engines: snapshot.engines,
       data: matched,
     });
+  });
+
+  // Weekly rank shift endpoint (uses measurement-week cache first, computes delta vs previous week)
+  app.get('/api/rank-shift', async (req, res) => {
+    try {
+      const category = typeof req.query.category === 'string' ? req.query.category : 'products-baby-strollers';
+      const data = await getWeeklyRankShiftPayload(category);
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+      res.json({ ok: true, data });
+    } catch {
+      res.status(500).json({ ok: false, error: '주간 순위 변동 데이터를 계산하지 못했습니다.' });
+    }
   });
 
   // Serve raw public KDCA & product limits JSON

@@ -1,3 +1,4 @@
+// 역할: 로딩 스켈레톤, 지연 배너, 빈 검색·빈 카테고리, API 오류·스냅샷 폴백 상태 UI 컴포넌트 모음
 import { AlertCircle, RefreshCw, SearchX } from 'lucide-react';
 
 export function LoadingSkeleton() {

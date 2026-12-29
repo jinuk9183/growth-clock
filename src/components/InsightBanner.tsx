@@ -1,3 +1,4 @@
+// 역할: 체급별(10%/우리 아이/90%) 졸업 속도 역전 비교 및 신품 vs 중고 손익분기 D-Day 슬라이더 반전 발견 카드 컴포넌트
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, Check, Download, Share2 } from 'lucide-react';
 import {

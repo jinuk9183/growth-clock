@@ -1,3 +1,4 @@
+// 역할: 곡선·수명·가성비 3종 시각화를 탭으로 전환하는 통합 차트 카드 컴포넌트
 import { ArrowUpRight, BarChart3, CalendarRange, TrendingUp } from 'lucide-react';
 import { GrowthCurveChart } from './GrowthCurveChart';
 import { LifespanTimelineChart } from './LifespanTimelineChart';
