@@ -1,6 +1,7 @@
 // 역할: 최장·최단 수명, AI #1 vs #2 하루 비용 배수, P90 최단 졸업 TOP 1 실계산 요약 카드 컴포넌트
 import { ArrowUpRight } from 'lucide-react';
 import {
+  computeCategoryGapSummary,
   evaluateProductGraduation,
   formatKrw,
   interpolateAnchorRow,
@@ -43,6 +44,7 @@ export function ThreeKeyFactsCard({
   if (registeredActive.length === 0) return null;
 
   const isClothing = category.slug === 'products-baby-clothing';
+  const gapSummary = computeCategoryGapSummary(category.slug, category.label, results);
 
   // Fact 1: Longest vs Shortest lifespan
   const shortest = [...registeredActive].sort(
@@ -107,23 +109,30 @@ export function ThreeKeyFactsCard({
       aria-label="핵심 계산 사실 3가지"
       className="paper-card p-4 sm:p-5 space-y-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm sm:text-base font-bold text-[#1F2421] tracking-tight">
-          핵심 계산 사실 3가지
-        </h2>
-        <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-[#545B56] tabular-nums">
-          <span>{isLive ? `최신 주 자동 반영 (${measurementWeek})` : `측정 주 ${measurementWeek}`}</span>
-          <span aria-hidden="true">·</span>
-          <a
-            href={resolveGenRankUrl(category.slug, category.genrankUrl)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[28px] text-[#1B4332] font-medium hover:underline"
-          >
-            <span>GenRank {category.label}</span>
-            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-          </a>
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm sm:text-base font-bold text-[#1F2421] tracking-tight">
+            {gapSummary ? gapSummary.headline : '핵심 계산 사실 3가지'}
+          </h2>
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#545B56] tabular-nums">
+            <span>{isLive ? `최신 주 자동 반영 (${measurementWeek})` : `측정 주 ${measurementWeek}`}</span>
+            <span aria-hidden="true">·</span>
+            <a
+              href={resolveGenRankUrl(category.slug, category.genrankUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[28px] text-[#1B4332] font-medium hover:underline whitespace-nowrap"
+            >
+              <span>GenRank {category.label}</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+            </a>
+          </div>
         </div>
+        {gapSummary && (
+          <p className="text-xs sm:text-sm text-[#545B56] tabular-nums leading-[1.55] break-keep">
+            {gapSummary.subline}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EFEAE0]">

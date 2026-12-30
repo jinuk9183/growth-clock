@@ -219,6 +219,33 @@ export function InsightBanner({
     return max;
   }, [scenarioComparisons]);
 
+  // Concrete dynamic headline showing max percentile gap across top AI items
+  const discoveryOneHeadline = useMemo(() => {
+    if (scenarioComparisons.length === 0) return '같은 AI 추천 제품인데 체급별 졸업 시점 비교';
+    if (scenario === 'mine') {
+      const priced = scenarioComparisons.filter((c) => c.base.dailyCostKrw !== null);
+      if (priced.length >= 2) {
+        const sorted = [...priced].sort(
+          (a, b) => (b.base.dailyCostKrw ?? 0) - (a.base.dailyCostKrw ?? 0)
+        );
+        const hi = sorted[0].base;
+        const lo = sorted[sorted.length - 1].base;
+        const ratio = (hi.dailyCostKrw! / lo.dailyCostKrw!).toFixed(1);
+        return `AI 상위권 하루 비용 최대 ${ratio}배 차이 (${hi.spec.name.split(' (')[0]} ${formatKrw(hi.dailyCostKrw!)} vs ${lo.spec.name.split(' (')[0]} ${formatKrw(lo.dailyCostKrw!)})`;
+      }
+    }
+    const biggest = [...scenarioComparisons].sort(
+      (a, b) => Math.abs(b.diffMonths) - Math.abs(a.diffMonths)
+    )[0];
+    if (biggest && biggest.diffMonths !== 0) {
+      const name = biggest.base.spec.name.split(' (')[0];
+      const pctLabel = scenario === 'p10' ? '작은 아이(10%)' : '큰 아이(90%)';
+      const dir = biggest.diffMonths < 0 ? '빨리' : '오래';
+      return `${pctLabel}는 ${name} 졸업이 ${Math.abs(biggest.diffMonths).toFixed(1)}개월 더 ${dir} 와요`;
+    }
+    return '같은 AI 추천 제품인데 체급별 졸업 시점 비교';
+  }, [scenarioComparisons, scenario]);
+
   // Break-even D-Day target product (selected priced registered item, or fallback top priced AI item)
   const breakEvenTarget = useMemo(() => {
     if (
@@ -325,8 +352,8 @@ export function InsightBanner({
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-0.5">
             <p className="text-[11px] font-semibold text-[#1B4332]">반전 발견 01</p>
-            <h2 className="text-sm sm:text-base font-bold text-[#1F2421] tracking-tight break-keep">
-              같은 AI 상위권인데 체급별 졸업 속도 역전
+            <h2 className="text-sm sm:text-base font-bold text-[#1F2421] tracking-tight break-keep leading-[1.45] tabular-nums">
+              {discoveryOneHeadline}
             </h2>
           </div>
 

@@ -1,5 +1,5 @@
-// 역할: 종이 줄자·캘린더 콘셉트 졸업 결론 히어로 카드 및 대표 액션 버튼(당근 글 복사·다음 단계 비교·졸업 카드 만들기) 컴포넌트
-import { ArrowRight, ArrowUpRight, Check, Copy, ImagePlus } from 'lucide-react';
+// 역할: 종이 줄자·캘린더 콘셉트 졸업 결론 히어로 카드 및 즉시 행동 3버튼(졸업 카드 만들기·당근 글 복사·.ics 알림 저장) 컴포넌트
+import { ArrowUpRight, CalendarPlus, Check, Copy, ImagePlus } from 'lucide-react';
 import { formatKrw } from '../lib/growth';
 import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { ChildProfile, ProductGraduationResult } from '../types';
@@ -12,7 +12,7 @@ interface GraduationVerdictBannerProps {
   measurementWeekLabel: string;
   categoryGenrankUrl: string;
   onCopyCarrotDraft: (result: ProductGraduationResult) => void;
-  onCompareNextStage: (result: ProductGraduationResult) => void;
+  onDownloadIcs: (result: ProductGraduationResult) => void;
   onOpenShareCard: () => void;
   carrotCopied?: boolean;
 }
@@ -281,7 +281,7 @@ export function GraduationVerdictBanner({
   measurementWeekLabel,
   categoryGenrankUrl,
   onCopyCarrotDraft,
-  onCompareNextStage,
+  onDownloadIcs,
   onOpenShareCard,
   carrotCopied = false,
 }: GraduationVerdictBannerProps) {
@@ -425,37 +425,38 @@ export function GraduationVerdictBanner({
         <GrowthRulerSvg metric={rulerMetric} isExpired={isExpired} isSoon={isSoon} />
       )}
 
-      {/* Primary Hero Actions: Copy Carrot Draft + Compare Next Stage + Graduation Share Card */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+      {/* Instant 3-button horizontal row (>=44px touch targets, 1 line even at 360px) */}
+      <div className="grid grid-cols-[1.18fr_0.96fr_1fr] gap-1.5 sm:gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onOpenShareCard}
+          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-3 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] text-[11px] sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
+        >
+          <ImagePlus className="hidden sm:block w-4 h-4 shrink-0" strokeWidth={1.8} />
+          <span>졸업 카드 만들기</span>
+        </button>
+
         <button
           type="button"
           onClick={() => onCopyCarrotDraft(result)}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-lg bg-[#FFFFFF] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1F2421] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-2.5 rounded-lg bg-[#FFFFFF] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1F2421] text-[11px] sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
         >
           {carrotCopied ? (
-            <Check className="w-4 h-4 shrink-0 text-[#1B4332]" strokeWidth={2} />
+            <Check className="hidden sm:block w-4 h-4 shrink-0 text-[#1B4332]" strokeWidth={2} />
           ) : (
-            <Copy className="w-4 h-4 shrink-0" strokeWidth={1.7} />
+            <Copy className="hidden sm:block w-4 h-4 shrink-0" strokeWidth={1.7} />
           )}
           <span>{carrotCopied ? '복사됨' : '당근 글 복사'}</span>
         </button>
 
         <button
           type="button"
-          onClick={() => onCompareNextStage(result)}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-lg bg-[#FBF8F3] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1B4332] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
+          disabled={!isRegistered || result.remainingMonths === null || result.remainingMonths <= 0}
+          onClick={() => onDownloadIcs(result)}
+          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-2.5 rounded-lg bg-[#FBF8F3] border border-[#D2C9B8] hover:bg-[#F4EFE6] disabled:opacity-50 disabled:cursor-not-allowed text-[#1B4332] text-[11px] sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
         >
-          <span>다음 단계 비교</span>
-          <ArrowRight className="w-4 h-4 shrink-0" strokeWidth={1.7} />
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenShareCard}
-          className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
-        >
-          <ImagePlus className="w-4 h-4 shrink-0" strokeWidth={1.8} />
-          <span>졸업 카드 만들기</span>
+          <CalendarPlus className="hidden sm:block w-4 h-4 shrink-0" strokeWidth={1.7} />
+          <span>.ics 알림 저장</span>
         </button>
       </div>
 

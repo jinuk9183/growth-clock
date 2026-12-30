@@ -3,7 +3,7 @@
 내일 유모차·카시트·아기띠를 결제하거나 당근에서 중고로 사기 전날 밤, 우리 아이 키·몸무게로 몇 달 더 쓸 수 있는지와 하루당 실제 비용을 10초 만에 견주는 부모를 위해 만들었습니다.
 
 - **배포 주소**: https://growth-clock-xivw.vercel.app/
-- **시연 영상 (YouTube)**: https://youtu.be/4Jvl1eGN3Yo
+- **시연 영상 (YouTube)**: https://www.youtube.com/watch?v=TaEwcAIjshU
 
 ## 실행 방법 (Quick Start)
 
@@ -67,7 +67,7 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
   3. **병목 원인 분포**: 신장·체중·권장 월령 중 어느 기준이 먼저 막히는지 자동 집계해 첫 화면 카드(`ThreeKeyFactsCard`)와 정적 HTML에 함께 보여 줍니다.
 - **졸업 뒤 바로 할 일 (`NextActionCard`)**: 당근 판매 글 초안 복사(중고 시세 추정 없이 정가·사용 기간·D-90만 기재), 물려주기/가족 공유 요약 및 조건 링크(`?g=M&m=14&h=79.5&w=10.6&item=...`) 복사, 다음 단계 갈아타기 추천 1~2개 비교, `.ics` 캘린더 알림 2건 저장을 지원합니다.
 
-- **첫 화면 간결화**: 모바일(390px) 2.5스크린 안에서 결론까지 닿도록 첫 화면은 **① 아이 정보 1줄 요약 바 → ② 졸업 결론 배너 → ③ `졸업 카드 만들기` 버튼 → ④ 주간 순위 변동 시계 → ⑤ 상위 3개 미니 리스트** 순서로 고정하고, 3종 시각화 차트·성장 기록 스트립·핵심 발견·다음 단계 카드·전체 비교 목록(검색)·GenRank 상세 인사이트는 `자세히 보기` 접이식 영역으로 정리했습니다.
+- **첫 화면 간결화 (v6)**: 스크롤 부담을 줄이고 즉시 행동할 수 있도록 첫 화면을 **① 아이 정보 1줄 요약 바 → ② 졸업 결론 배너 + 즉시 행동 3버튼(`[졸업 카드 만들기]` · `[당근 글 복사]` · `[.ics 알림 저장]`) → ③ 오늘 기록 저장 스트립(직전 대비 변화 · `D-XX` 임박 배지) → ④ 주간 순위 변동 시계 → ⑤ AI 상위 3개 제품(동적 비용 격차 헤드라인 포함)** 순서로 고정하고, 3종 시각화 차트·반전 발견·핵심 사실·다음 단계 카드·전체 비교 목록(검색)·GenRank 상세 인사이트는 `자세히 보기` 접이식 영역에 유지했습니다.
 
 ---
 
@@ -113,26 +113,30 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 
 ---
 
-## 데이터 출처 & SEO
+## 검색 노출 & 고유 주소(SEO)
 
-- **성장곡선 기준**: 질병관리청 × 대한소아청소년과학회 「2017 소아청소년 성장도표」 (`data/kdca-growth-2017.json`)
-  - https://www.data.go.kr/data/15076588/fileData.do
-  - https://knhanes.kdca.go.kr/knhanes/grtcht/main.do
-- **제품 공식 사용 한도**: `data/product-limits.json` (공식 신장·체중 상한이 확인되지 않은 모델은 추정하지 않고 `한도 미등록`으로 표기)
-- **SSG 프리렌더 & 메타태그**: `scripts/prerender.mjs`가 홈(`/`), 카테고리(`/c/:slug`), 제품(`/item/:slug`) 정적 HTML `<div id="root">` 상단에 **실제 계산 결과 · 개별 GenRank.com 링크 · 구체적 사용 순간 문장 · 재방문 활용 안내**와 고유 `<title>`, `<meta name="description">`, `og:*`, `canonical`을 생성합니다. (`public/og-image.png`, `dist/sitemap.xml`, `dist/robots.txt`)
+- **정적 프리렌더**: `scripts/prerender.mjs`가 홈(`/`), 카테고리(`/c/:slug`), 제품(`/item/:slug`) **총 45개 정적 HTML 페이지**와 `dist/sitemap.xml`, `dist/robots.txt`를 생성하고, 빌드 시 모든 페이지의 **고유 `title` · 고유 `description` · `og:title` · `og:description` · `og:image` · `canonical` 45건**을 자동 검증합니다.
+- **동적 메타 갱신**: 클라이언트 이동(`src/hooks/usePageMeta.ts`) 시에도 현재 선택된 카테고리/제품의 졸업 연월·남은 개월·하루 비용으로 `title`, `description`, `og:*`, `twitter:*`, `canonical`을 실시간 갱신합니다.
+- **성장곡선 기준**: 질병관리청 × 대한소아청소년과학회 「2017 소아청소년 성장도표」 (`data/kdca-growth-2017.json`) — [공공데이터포털 15076588](https://www.data.go.kr/data/15076588/fileData.do) / [질병관리청 성장도표](https://knhanes.kdca.go.kr/knhanes/grtcht/main.do)
 - **보안 헤더**: `vercel.json`에 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` 적용
+
+| 구분 | `title` 예시 | `description` 예시 | `canonical` 예시 |
+| :--- | :--- | :--- | :--- |
+| 홈 (`/`) | `몇 달 더 쓰나요? — 아이 성장 졸업 시계` | 내일 유모차·카시트·아기띠를 결제하거나 당근에서 중고로 사기 전날 밤, 우리 아이 키·몸무게로 몇 달 더 쓸 수 있는지와 하루당 실제 비용을 10초 만에 견주는 부모를 위해 만들었습니다. | `https://growth-clock-xivw.vercel.app/` |
+| 카테고리 (`/c/:slug`) | `카시트·유모차 졸업 시계 & 하루당 비용 비교 \| 몇 달 더 쓰나요?` | 내일 유모차·카시트·아기띠를 결제하거나 당근에서 중고로 사기 전날 밤, … 카시트·유모차 총 23개 모델의 예상 졸업일·하루 비용을 확인하세요. (2026-W52 · 2026-12-20) | `https://growth-clock-xivw.vercel.app/c/products-baby-strollers` |
+| 제품 (`/item/:slug`) | `싸이벡스 클라우드 T i-Size (베이스 포함) 몇 달 더 쓰나요? (2027년 08월까지 · 7.6개월 남음)` | 싸이벡스 클라우드 T i-Size (베이스 포함) 기본 기준(남아 14개월 · 79.5cm · 10.6kg) 2027년 08월까지 · 7.6개월 남음 · 하루 약 3,450원 · 신장 한도 87cm 먼저 도달. (2026-W52 · 2026-12-20) | `https://growth-clock-xivw.vercel.app/item/cybex-cloud-t` |
 
 ---
 
-## 디자인 토큰 요약 (`src/index.css`)
+## 디자인 시스템 (`src/index.css`)
 
-| 토큰 | 값 | 용도 |
+종이 성장수첩·눈금자 콘셉트로 **아이보리 바탕 · 딥그린 포인트 · 차분한 잉크**만 사용합니다.
+
+| 항목 | 토큰 / 기준 | 값 · 원칙 |
 | :--- | :--- | :--- |
-| `--bg` | `#FBF8F3` | 배경 아이보리 |
-| `--surface` | `#FFFFFF` | 카드·차트 표면 |
-| `--line` | `#E5DFD3` | 구분선 |
-| `--ink` | `#1F2421` | 본문 텍스트 |
-| `--forest` | `#1B4332` | 메인 딥그린 |
-| `--safe` | `#2D6A4F` | 여유(18개월 이상) |
-| `--warn` | `#C85A32` | 주의/임박(6개월 이내) |
-| `--expired` | `#9B2C2C` | 한도 도달/만료 |
+| 팔레트 (바탕·표면·선) | `--bg` / `--surface` / `--line` | `#FBF8F3` 아이보리 / `#FFFFFF` 카드 표면 / `#E5DFD3` 구분선 |
+| 팔레트 (글자·강조) | `--ink` / `--forest` | `#1F2421` 본문 잉크 / `#1B4332` 메인 딥그린 |
+| 팔레트 (상태) | `--safe` / `--warn` / `--expired` | `#2D6A4F` 여유(18개월+) / `#C85A32` 임박(6개월 이내) / `#9B2C2C` 한도 도달 |
+| 타이포그래피 | `--font-sans` · `--text-body` · `--leading-body` | Pretendard Variable · 본문 `14px`(모바일)~`15px`(PC) · 행간 `1.55` · 숫자 `tabular-nums whitespace-nowrap` |
+| 모바일 360/390px 규격 | `--space-card-mobile` · `--touch-target-min` | 카드 패딩 `16px` · 모든 주요 버튼 최소 높이 `44px` · 가로 넘침 `0px` · 즉시 행동 3버튼 1줄 고정 |
+| 배제 원칙 (Anti-AI) | 표현 금지 요소 | 보라·파랑 그라데이션, 유리(블러) 효과, 이모지 아이콘, 측면 색 띠 카드 사용 안 함 |

@@ -343,9 +343,12 @@ function buildCategoryFactsHtml(categorySlug, evaluatedList) {
   if (isClothing) {
     const rec = active.find((e) => e.remainingMonths >= 6) || active[0];
     fact1 = `<strong>지금 살 추천 표준 호수:</strong> ${escapeHtml(rec.product.name)} (${escapeHtml(rec.graduationText)})`;
-  } else if (aiTop1 && priciestTop3 && aiTop1.product.slug !== priciestTop3.product.slug) {
-    const ratio = (priciestTop3.dailyCostKrw / aiTop1.dailyCostKrw).toFixed(1);
-    fact1 = `<strong>AI 순위 vs 하루 비용 역전:</strong> AI #${escapeHtml(priciestTop3.rankingItem.rank)} ${escapeHtml(priciestTop3.product.name)}(하루 ${escapeHtml(formatKrw(priciestTop3.dailyCostKrw))})은 AI #${escapeHtml(aiTop1.rankingItem.rank)} ${escapeHtml(aiTop1.product.name)}(하루 ${escapeHtml(formatKrw(aiTop1.dailyCostKrw))}) 대비 <strong>${escapeHtml(ratio)}배</strong> 차이`;
+  } else if (priced.length >= 2) {
+    const sortedCost = [...priced].sort((a, b) => b.dailyCostKrw - a.dailyCostKrw);
+    const priciest = sortedCost[0];
+    const cheapest = sortedCost[sortedCost.length - 1];
+    const ratio = (priciest.dailyCostKrw / cheapest.dailyCostKrw).toFixed(1);
+    fact1 = `<strong>같은 AI 추천인데 하루 실제 비용 최대 ${escapeHtml(ratio)}배 차이:</strong> ${escapeHtml(priciest.product.name)} (${priciest.remainingMonths.toFixed(1)}개월 · 하루 ${escapeHtml(formatKrw(priciest.dailyCostKrw))}) vs ${escapeHtml(cheapest.product.name)} (${cheapest.remainingMonths.toFixed(1)}개월 · 하루 ${escapeHtml(formatKrw(cheapest.dailyCostKrw))})`;
   } else if (priced.length > 0) {
     const cheapest = [...priced].sort((a, b) => a.dailyCostKrw - b.dailyCostKrw)[0];
     fact1 = `<strong>최저 하루당 비용:</strong> ${escapeHtml(cheapest.product.name)} · 하루 ${escapeHtml(formatKrw(cheapest.dailyCostKrw))}`;
@@ -851,7 +854,44 @@ Sitemap: ${SITE_URL}/sitemap.xml
 `;
   fs.writeFileSync(path.join(DIST_DIR, 'robots.txt'), robotsTxt, 'utf-8');
 
-  console.log(`[prerender] 완료: SITE_URL=${SITE_URL}, 총 ${sitemapUrls.length}개 정적 HTML 페이지(실계산 결과 포함) + sitemap.xml + robots.txt 생성`);
+  // 6. SEO 메타 태그 전수 검증 (고유 title, description, og:title, og:description, og:image, canonical)
+  const seenTitles = new Set();
+  const seenDescs = new Set();
+  const seenCanonicals = new Set();
+  for (const entry of sitemapUrls) {
+    const rel = entry.loc.replace(SITE_URL, '').replace(/^\/+/, '');
+    const filePath = rel ? path.join(DIST_DIR, rel, 'index.html') : path.join(DIST_DIR, 'index.html');
+    const pageHtml = fs.readFileSync(filePath, 'utf-8');
+    const titleMatch = pageHtml.match(/<title>([^<]+)<\/title>/i);
+    const descMatch = pageHtml.match(/<meta\s+name="description"\s+content="([^"]+)"/i);
+    const ogTitleMatch = pageHtml.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i);
+    const ogDescMatch = pageHtml.match(/<meta\s+property="og:description"\s+content="([^"]+)"/i);
+    const ogImgMatch = pageHtml.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i);
+    const canonMatch = pageHtml.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i);
+
+    if (!titleMatch || !descMatch || !ogTitleMatch || !ogDescMatch || !ogImgMatch || !canonMatch) {
+      throw new Error(`[prerender] 필수 SEO 메타 태그 누락: ${entry.loc}`);
+    }
+    if (seenTitles.has(titleMatch[1])) {
+      throw new Error(`[prerender] 중복 <title> 발견: ${titleMatch[1]} (${entry.loc})`);
+    }
+    if (seenDescs.has(descMatch[1])) {
+      throw new Error(`[prerender] 중복 description 발견: ${entry.loc}`);
+    }
+    if (seenCanonicals.has(canonMatch[1])) {
+      throw new Error(`[prerender] 중복 canonical 발견: ${canonMatch[1]}`);
+    }
+    seenTitles.add(titleMatch[1]);
+    seenDescs.add(descMatch[1]);
+    seenCanonicals.add(canonMatch[1]);
+  }
+
+  console.log(
+    `[prerender] 완료: SITE_URL=${SITE_URL}, 총 ${sitemapUrls.length}개 정적 HTML 페이지(실계산 결과 포함) + sitemap.xml + robots.txt 생성`
+  );
+  console.log(
+    `[prerender] SEO 메타 검증 통과: 고유 title ${seenTitles.size}건 · 고유 description ${seenDescs.size}건 · og:title/og:description/og:image/canonical ${seenCanonicals.size}건 확인`
+  );
 }
 
 main();

@@ -1,6 +1,27 @@
 @import "tailwindcss";
 
+@theme {
+  --color-bg: #FBF8F3;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F4EFE6;
+  --color-line: #E5DFD3;
+  --color-line-strong: #D2C9B8;
+  --color-ink: #1F2421;
+  --color-ink-muted: #545B56;
+  --color-ink-subtle: #6E746F;
+  --color-forest: #1B4332;
+  --color-forest-hover: #143326;
+  --color-safe: #2D6A4F;
+  --color-safe-soft: #EBF3EE;
+  --color-warn: #C85A32;
+  --color-warn-soft: #FAF0EC;
+  --color-expired: #9B2C2C;
+  --color-expired-soft: #F8ECEC;
+  --color-ruler-tick: #C9BFA9;
+}
+
 :root {
+  /* Palette tokens (paper growth-notebook tone) */
   --bg: #FBF8F3;
   --surface: #FFFFFF;
   --surface-muted: #F4EFE6;
@@ -19,14 +40,34 @@
   --expired-soft: #F8ECEC;
   --ruler-tick: #C9BFA9;
   --paper-shadow: 0 1px 0 rgba(31, 36, 33, 0.04);
+
+  /* Typography scale tokens */
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --text-caption: 0.75rem;      /* 12px */
+  --text-body: 0.875rem;        /* 14px (mobile default) */
+  --text-body-lg: 0.9375rem;    /* 15px (desktop reading) */
+  --text-title: 1.125rem;       /* 18px */
+  --text-hero: clamp(2.5rem, 9vw, 3.6rem);
+  --leading-body: 1.55;
+  --leading-tight: 1.25;
+
+  /* Spacing, radius, and touch-target tokens */
+  --space-card-mobile: 16px;
+  --space-card-desktop: 24px;
+  --space-section-gap: 12px;
+  --radius-card: 14px;
+  --radius-control: 8px;
+  --touch-target-min: 44px;
 }
 
 @layer base {
   html {
     background-color: var(--bg);
     color: var(--ink);
-    font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
-      'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: var(--leading-body);
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
   }
@@ -34,9 +75,17 @@
   body {
     background-color: var(--bg);
     color: var(--ink);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
     margin: 0;
     overflow-x: hidden;
     text-rendering: optimizeLegibility;
+  }
+
+  @media (min-width: 640px) {
+    body {
+      font-size: var(--text-body-lg);
+    }
   }
 
   /* Subtle focus ring tuned to deep forest */

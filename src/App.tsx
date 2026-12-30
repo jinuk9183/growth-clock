@@ -29,12 +29,14 @@ import {
 } from './components/StateViews';
 import {
   ageMonthsToBirthDate,
+  computeCategoryGapSummary,
   estimatePercentile,
   evaluateProductGraduation,
   formatKrw,
   formatShortDate,
   rankProductsWithReversal,
 } from './lib/growth';
+import { usePageMeta } from './hooks/usePageMeta';
 import {
   USE_MOMENT_COPY,
   formatMeasurementWeekLabel,
@@ -67,11 +69,6 @@ import type {
   RankShiftCategoryPayload,
   SnapshotMeta,
 } from './types';
-
-function setMetaTag(selector: string, content: string) {
-  const el = document.querySelector<HTMLMetaElement>(selector);
-  if (el) el.setAttribute('content', content);
-}
 
 const CACHED_WEEK_KEY = 'bgc_latest_week_v1';
 
@@ -542,36 +539,19 @@ export default function App() {
       .filter((r): r is ProductGraduationResult => r !== undefined);
   }, [compareSlugs, allEvaluatedMap]);
 
-  // Dynamic document title & meta tags for SPA route SEO consistency
-  useEffect(() => {
-    let title = '몇 달 더 쓰나요? — 아이 성장 졸업 시계';
-    let desc = USE_MOMENT_COPY;
-    if (detailResult) {
-      const remText =
-        detailResult.remainingMonths !== null && detailResult.remainingMonths > 0
-          ? `${detailResult.remainingMonths.toFixed(1)}개월 남음`
-          : detailResult.spec.specStatus === 'registered'
-            ? '한도 도달'
-            : '공식 한도 미등록';
-      title = `${detailResult.spec.name} 몇 달 더 쓰나요? (${remText})`;
-      desc =
-        detailResult.dailyCostKrw !== null
-          ? `${detailResult.spec.name}: ${remText} · 하루 약 ${formatKrw(detailResult.dailyCostKrw)} · ${detailResult.limitingDetail}. (${activeMeasurementWeekLabel})`
-          : `${detailResult.spec.name}: ${remText} · ${detailResult.limitingDetail}. (${activeMeasurementWeekLabel})`;
-    } else if (activeCategory) {
-      title =
-        activeCategory.slug === 'products-baby-clothing'
-          ? '유아동 의류 표준 호수 계산기 (80~140호) | 몇 달 더 쓰나요?'
-          : `${activeCategory.label} 졸업 시계 & 하루당 비용 비교 | 몇 달 더 쓰나요?`;
-      desc = `${USE_MOMENT_COPY} ${activeCategory.label} ${allCategoryProducts.length}개 기준 (${activeMeasurementWeekLabel}).`;
-    }
-    document.title = title;
-    setMetaTag('meta[name="description"]', desc);
-    setMetaTag('meta[property="og:title"]', title);
-    setMetaTag('meta[property="og:description"]', desc);
-    setMetaTag('meta[name="twitter:title"]', title);
-    setMetaTag('meta[name="twitter:description"]', desc);
-  }, [activeCategory, detailResult, allCategoryProducts.length, activeMeasurementWeekLabel]);
+  const gapSummary = useMemo(() => {
+    if (!activeCategory) return null;
+    return computeCategoryGapSummary(activeCategory.slug, activeCategory.label, allCategoryProducts);
+  }, [activeCategory, allCategoryProducts]);
+
+  // Dynamic per-page SEO metadata (title, description, og:*, twitter:*, canonical)
+  usePageMeta({
+    activeCategory,
+    detailResult,
+    selectedResult,
+    allCategoryCount: allCategoryProducts.length,
+    measurementWeekLabel: activeMeasurementWeekLabel,
+  });
 
   const navigateToCategory = (slug: string) => {
     setDetailItemSlug(null);
@@ -844,7 +824,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
         {detailResult ? (
           <ProductDetailView
             result={detailResult}
@@ -1035,7 +1015,7 @@ export default function App() {
                   />
                 ) : (
                   <>
-                    {/* ② & ③ First-screen elements 2 & 3: Hero graduation card + "졸업 카드 만들기" CTA */}
+                    {/* ② First-screen element 2: Hero graduation card + 3 instant horizontal buttons */}
                     <GraduationVerdictBanner
                       result={selectedResult}
                       productOptions={allCategoryProducts}
@@ -1044,9 +1024,19 @@ export default function App() {
                       measurementWeekLabel={activeMeasurementWeekLabel}
                       categoryGenrankUrl={activeCategoryGenrankUrl}
                       onCopyCarrotDraft={(res) => void handleCopyCarrotDraft(res)}
-                      onCompareNextStage={handleShowAlternatives}
+                      onDownloadIcs={handleDownloadIcs}
                       onOpenShareCard={() => setShowShareCard(true)}
                       carrotCopied={carrotCopied}
+                    />
+
+                    {/* ③ First-screen element 3: Compact 1-line revisit growth log strip (with D-XX badge) */}
+                    <GrowthLogStrip
+                      logs={growthLogs}
+                      onSaveLog={handleSaveGrowthLog}
+                      onOpenHistory={() => setDrawerTab('log')}
+                      justSavedLog={justSavedLog}
+                      selectedResult={selectedResult}
+                      onDownloadIcs={handleDownloadIcs}
                     />
 
                     {/* ④ First-screen element 4: Weekly rank shift card */}
@@ -1105,13 +1095,20 @@ export default function App() {
                       onSelectProduct={(slug) => setSelectedSlug(slug)}
                     />
 
-                    {/* ⑤ First-screen element 5: Top-3 mini list (product name · graduation date · daily cost) */}
+                    {/* ⑤ First-screen element 5: Top-3 mini list + dynamic newsworthy numeric headline */}
                     <section aria-label="상위 3개 제품 미리보기" className="paper-card divide-y divide-[#EFEAE0] overflow-hidden">
-                      <div className="px-4 py-2.5 flex items-center justify-between text-xs text-[#545B56] bg-[#FBF8F3]/70">
-                        <span className="font-semibold text-[#1F2421]">
-                          {activeCategory.slug === 'products-baby-clothing' ? '추천 표준 호수 TOP 3' : 'AI 상위 3개 제품'}
-                        </span>
-                        <span className="text-[11px] tabular-nums">탭하면 위 카드 변경</span>
+                      <div className="px-4 py-2.5 space-y-0.5 bg-[#FBF8F3]/70">
+                        <div className="flex items-center justify-between gap-2 text-xs text-[#545B56]">
+                          <span className="font-semibold text-[#1F2421]">
+                            {activeCategory.slug === 'products-baby-clothing' ? '추천 표준 호수 TOP 3' : 'AI 상위 3개 제품'}
+                          </span>
+                          <span className="text-[11px] tabular-nums whitespace-nowrap">탭하면 위 카드 변경</span>
+                        </div>
+                        {gapSummary && (
+                          <p className="text-xs text-[#1B4332] font-medium leading-[1.45] break-keep tabular-nums">
+                            {gapSummary.headline}
+                          </p>
+                        )}
                       </div>
                       {allCategoryProducts.slice(0, 3).map((item) => {
                         const isSelected = selectedResult?.item.slug === item.item.slug;
@@ -1189,14 +1186,6 @@ export default function App() {
                           categoryLabel={activeCategory.label}
                           categoryGenrankUrl={activeCategoryGenrankUrl}
                           measurementWeekLabel={activeMeasurementWeekLabel}
-                        />
-
-                        {/* Compact 1-line revisit growth log bar */}
-                        <GrowthLogStrip
-                          logs={growthLogs}
-                          onSaveLog={handleSaveGrowthLog}
-                          onOpenHistory={() => setDrawerTab('log')}
-                          justSavedLog={justSavedLog}
                         />
 
                         {/* 2 shareable reversal data discovery cards */}

@@ -335,3 +335,76 @@ export function rankProductsWithReversal(results: ProductGraduationResult[]): Pr
     };
   });
 }
+
+export interface CategoryGapSummary {
+  headline: string;
+  subline: string;
+  ratioLabel: string;
+  highestSlug: string;
+  lowestSlug: string;
+}
+
+/**
+ * Computes a concrete, newsworthy numeric headline purely from live evaluated results.
+ * Never uses hardcoded numbers or model names.
+ */
+export function computeCategoryGapSummary(
+  categorySlug: string,
+  categoryLabel: string,
+  results: ProductGraduationResult[]
+): CategoryGapSummary | null {
+  const active = results.filter(
+    (r) =>
+      r.spec.specStatus === 'registered' &&
+      r.remainingMonths !== null &&
+      r.remainingMonths > 0
+  );
+  if (active.length < 2) return null;
+
+  const shortName = (name: string) => name.split(' (')[0].trim();
+
+  if (categorySlug === 'products-baby-clothing') {
+    const sorted = [...active].sort(
+      (a, b) => (a.remainingMonths ?? 0) - (b.remainingMonths ?? 0)
+    );
+    const shortest = sorted[0];
+    const longest = sorted[sorted.length - 1];
+    const ratio = (longest.remainingMonths! / Math.max(0.5, shortest.remainingMonths!)).toFixed(1);
+    return {
+      headline: `같은 KS 표준 호수인데 착용 기간 최대 ${ratio}배 차이`,
+      subline: `${shortName(shortest.spec.name)} ${shortest.remainingMonths!.toFixed(1)}개월 vs ${shortName(longest.spec.name)} ${longest.remainingMonths!.toFixed(1)}개월`,
+      ratioLabel: `${ratio}배`,
+      highestSlug: longest.item.slug,
+      lowestSlug: shortest.item.slug,
+    };
+  }
+
+  const priced = active.filter((r) => r.dailyCostKrw !== null && r.dailyCostKrw > 0);
+  if (priced.length >= 2) {
+    const sorted = [...priced].sort((a, b) => (b.dailyCostKrw ?? 0) - (a.dailyCostKrw ?? 0));
+    const priciest = sorted[0];
+    const cheapest = sorted[sorted.length - 1];
+    const ratio = (priciest.dailyCostKrw! / cheapest.dailyCostKrw!).toFixed(1);
+    const subjectLabel = categoryLabel.includes('유모차') ? '카시트·유모차' : categoryLabel;
+    return {
+      headline: `같은 AI 추천 ${subjectLabel}인데 하루 실제 비용 최대 ${ratio}배 차이`,
+      subline: `${shortName(priciest.spec.name)} ${priciest.remainingMonths!.toFixed(1)}개월·하루 ${formatKrw(priciest.dailyCostKrw!)} vs ${shortName(cheapest.spec.name)} ${cheapest.remainingMonths!.toFixed(1)}개월·하루 ${formatKrw(cheapest.dailyCostKrw!)}`,
+      ratioLabel: `${ratio}배`,
+      highestSlug: priciest.item.slug,
+      lowestSlug: cheapest.item.slug,
+    };
+  }
+
+  const sorted = [...active].sort((a, b) => (a.remainingMonths ?? 0) - (b.remainingMonths ?? 0));
+  const shortest = sorted[0];
+  const longest = sorted[sorted.length - 1];
+  const ratio = (longest.remainingMonths! / Math.max(0.5, shortest.remainingMonths!)).toFixed(1);
+  return {
+    headline: `${categoryLabel} 사용 기간 최대 ${ratio}배 차이`,
+    subline: `${shortName(shortest.spec.name)} ${shortest.remainingMonths!.toFixed(1)}개월 vs ${shortName(longest.spec.name)} ${longest.remainingMonths!.toFixed(1)}개월`,
+    ratioLabel: `${ratio}배`,
+    highestSlug: longest.item.slug,
+    lowestSlug: shortest.item.slug,
+  };
+}
+
