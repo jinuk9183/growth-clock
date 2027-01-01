@@ -80,13 +80,14 @@ interface ApiErrorStateProps {
   message: string;
   onRetry: () => void;
   onUseSnapshot: () => void;
+  onUseDefault?: () => void;
 }
 
-export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorStateProps) {
+export function ApiErrorState({ message, onRetry, onUseSnapshot, onUseDefault }: ApiErrorStateProps) {
   return (
     <div
       role="alert"
-      className="bg-[#F8ECEC] border border-[#E4C2C2] rounded-xl p-5 sm:p-6 text-center space-y-2.5"
+      className="bg-[#F8ECEC] border border-[#E4C2C2] rounded-xl p-5 sm:p-6 text-center space-y-3"
     >
       <div className="w-10 h-10 mx-auto rounded-full bg-[#FFFFFF] flex items-center justify-center text-[#9B2C2C]">
         <AlertCircle className="w-5 h-5" strokeWidth={1.6} />
@@ -95,8 +96,9 @@ export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorState
         <h3 className="text-sm sm:text-base font-semibold text-[#9B2C2C] break-keep">
           GenRank.com 실시간 데이터를 불러오지 못했습니다
         </h3>
-        <p className="text-xs sm:text-sm text-[#545B56] break-keep">
+        <p className="text-xs sm:text-sm text-[#545B56] leading-[1.55] break-keep">
           {message} · 현재 화면은 <strong className="font-semibold text-[#1F2421]">저장된 주간 스냅샷으로 표시 중</strong>입니다.
+          아래 버튼으로 다시 시도하거나 기본 조건으로 바로 돌아갈 수 있습니다.
         </p>
       </div>
       <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
@@ -106,7 +108,7 @@ export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorState
           className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-xs sm:text-sm font-semibold bg-[#1B4332] text-[#FFFFFF] rounded-lg hover:bg-[#143326] whitespace-nowrap cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" strokeWidth={1.6} />
-          <span>다시 시도</span>
+          <span>다시 불러오기</span>
         </button>
         <button
           type="button"
@@ -115,21 +117,47 @@ export function ApiErrorState({ message, onRetry, onUseSnapshot }: ApiErrorState
         >
           스냅샷만 보기
         </button>
+        {onUseDefault && (
+          <button
+            type="button"
+            onClick={onUseDefault}
+            className="min-h-[44px] px-4 text-xs sm:text-sm font-medium bg-[#FBF8F3] border border-[#D2C9B8] text-[#1B4332] rounded-lg hover:bg-[#F4EFE6] whitespace-nowrap cursor-pointer"
+          >
+            기본 조건으로 보기
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-export function SlowLoadingBanner() {
+interface SlowLoadingBannerProps {
+  onUseDefault?: () => void;
+}
+
+export function SlowLoadingBanner({ onUseDefault }: SlowLoadingBannerProps) {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5D3B3] bg-[#FEF9EC] px-3.5 py-2.5 text-xs text-[#92400E]"
+      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-lg border border-[#E5D3B3] bg-[#FEF9EC] px-3.5 py-3 text-xs sm:text-sm text-[#7C3409]"
     >
-      <span className="break-keep">
-        실시간 GenRank 데이터를 불러오는 중입니다. 잠시만 기다려 주세요.
-      </span>
-      <span className="font-semibold tabular-nums whitespace-nowrap shrink-0">연결 중...</span>
+      <div className="space-y-0.5 min-w-0">
+        <p className="font-semibold break-keep">응답이 지연되고 있습니다 (2초 초과)</p>
+        <p className="text-xs text-[#7C3409] leading-[1.5] break-keep">
+          실시간 GenRank 데이터를 기다리는 중입니다. 8초가 지나면 주간 스냅샷으로 자동 전환됩니다.
+        </p>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        {onUseDefault && (
+          <button
+            type="button"
+            onClick={onUseDefault}
+            className="min-h-[44px] px-3.5 rounded-lg border border-[#D9B980] bg-[#FFFFFF] text-xs font-semibold text-[#7C3409] hover:bg-[#FFFDF7] whitespace-nowrap cursor-pointer"
+          >
+            기본 조건으로 보기
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -169,12 +197,14 @@ export function FallbackSnapshotBanner({
 
 interface EmptyCategoryStateProps {
   onRetry: () => void;
+  onUseDefault?: () => void;
   otherCategories?: Array<{ slug: string; label: string }>;
   onSelectCategory?: (slug: string) => void;
 }
 
 export function EmptyCategoryState({
   onRetry,
+  onUseDefault,
   otherCategories = [],
   onSelectCategory,
 }: EmptyCategoryStateProps) {
@@ -186,25 +216,34 @@ export function EmptyCategoryState({
       <h3 className="text-base font-semibold text-[#1F2421]">
         표시할 제품 데이터가 비어 있습니다
       </h3>
-      <p className="mt-1.5 text-sm text-[#545B56] break-keep">
-        일시적인 응답 누락일 수 있습니다. 데이터를 다시 불러오거나 다른 카테고리로 이동해 주세요.
+      <p className="mt-1.5 text-sm text-[#545B56] leading-[1.55] break-keep">
+        일시적인 응답 누락이거나 필터가 비어 있습니다. 다시 불러오거나 기본 조건으로 돌아가 확인해 주세요.
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] rounded-lg whitespace-nowrap cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" strokeWidth={1.6} />
-          <span>데이터 다시 불러오기</span>
+          <span>다시 불러오기</span>
         </button>
+        {onUseDefault && (
+          <button
+            type="button"
+            onClick={onUseDefault}
+            className="min-h-[44px] px-4 text-sm font-medium bg-[#FBF8F3] border border-[#D2C9B8] text-[#1B4332] hover:bg-[#F4EFE6] rounded-lg whitespace-nowrap cursor-pointer"
+          >
+            기본 조건으로 보기
+          </button>
+        )}
         {onSelectCategory &&
           otherCategories.map((cat) => (
             <button
               key={cat.slug}
               type="button"
               onClick={() => onSelectCategory(cat.slug)}
-              className="min-h-[44px] px-3.5 text-xs sm:text-sm font-medium bg-[#FBF8F3] border border-[#D2C9B8] text-[#1B4332] hover:bg-[#F4EFE6] rounded-lg cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-3.5 text-xs sm:text-sm font-medium bg-[#FFFFFF] border border-[#D2C9B8] text-[#545B56] hover:bg-[#F4EFE6] rounded-lg cursor-pointer whitespace-nowrap"
             >
               {cat.label} 이동
             </button>

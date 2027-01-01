@@ -1,8 +1,10 @@
+// 역할: 제품 상세 페이지(/item/:slug) 요약, 성장 속도 3시나리오(P15/P50/P85) 비교, 성장곡선, 대안 모델 추천 컴포넌트
 import { ArrowLeft, ArrowUpRight, Bookmark, CalendarPlus, Check } from 'lucide-react';
 import { formatKoreanAge, formatKrw, formatShortDate } from '../lib/growth';
 import { resolveGenRankUrl } from '../lib/genrankLinks';
 import type { ChildProfile, KdcaGrowthDataset, ProductGraduationResult } from '../types';
 import { GrowthCurveChart } from './GrowthCurveChart';
+import { GrowthScenarioStrip } from './GrowthScenarioStrip';
 
 interface ProductDetailViewProps {
   result: ProductGraduationResult;
@@ -171,6 +173,8 @@ export function ProductDetailView({
         </div>
       </header>
 
+      <GrowthScenarioStrip result={result} child={child} kdca={kdca} variant="detailed" />
+
       <GrowthCurveChart kdca={kdca} child={child} selectedResult={result} />
 
       {alternatives.length > 0 && (
@@ -190,7 +194,7 @@ export function ProductDetailView({
                 <button
                   type="button"
                   onClick={() => onOpenAlternative(alt.item.slug)}
-                  className="min-h-[40px] px-3 text-xs font-medium bg-[#F4EFE6] text-[#1B4332] hover:bg-[#E5DFD3] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3.5 text-xs sm:text-sm font-medium bg-[#F4EFE6] text-[#1B4332] hover:bg-[#E5DFD3] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   대안 보기
                 </button>

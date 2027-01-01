@@ -689,7 +689,7 @@ function buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap, kd
     </main>`;
 }
 
-function replaceMetaAndRoot(template, { title, description, canonicalUrl, ogImage, rootHtml }) {
+function replaceMetaAndRoot(template, { title, description, canonicalUrl, ogImage, ogImageAlt, rootHtml }) {
   let html = template;
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
   html = html.replace(
@@ -721,9 +721,16 @@ function replaceMetaAndRoot(template, { title, description, canonicalUrl, ogImag
     `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`
   );
 
-  // Inject canonical + og:url right before </head>
-  const canonicalTag = `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n    <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />\n`;
-  html = html.replace('</head>', `${canonicalTag}  </head>`);
+  // Inject canonical + og:url + og:image:alt right before </head>
+  const extraHeadTags = [
+    `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
+    `    <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
+    ogImageAlt ? `    <meta property="og:image:alt" content="${escapeHtml(ogImageAlt)}" />` : '',
+    ogImageAlt ? `    <meta name="twitter:image:alt" content="${escapeHtml(ogImageAlt)}" />` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  html = html.replace('</head>', `${extraHeadTags}\n  </head>`);
 
   // Inject semantic fallback content inside <div id="root"> (cleanly replaced when React mounts)
   const rootPattern = /<div\s+id=["']root["']\s*>[\s\S]*?<\/div>/i;
@@ -770,7 +777,8 @@ function main() {
     title: '몇 달 더 쓰나요? — 아이 성장 졸업 시계',
     description: USE_MOMENT_COPY,
     canonicalUrl: homeUrl,
-    ogImage,
+    ogImage: `${ogImage}?scope=home`,
+    ogImageAlt: '몇 달 더 쓰나요? 아이 성장 졸업 시계 대표 이미지',
     rootHtml: buildHomeBodyHtml(snapshot, limitsMap, clothingBrands, kdca),
   });
   writePage('', homeHtml);
@@ -798,7 +806,8 @@ function main() {
       title,
       description,
       canonicalUrl,
-      ogImage,
+      ogImage: `${ogImage}?scope=category&c=${encodeURIComponent(cat.slug)}`,
+      ogImageAlt: `${cat.label} 졸업 시계 & 하루당 비용 비교`,
       rootHtml: buildCategoryBodyHtml(cat, snapshot, limitsMap, clothingBrands, kdca),
     });
     writePage(route, html);
@@ -822,7 +831,8 @@ function main() {
       title,
       description,
       canonicalUrl,
-      ogImage,
+      ogImage: `${ogImage}?scope=item&i=${encodeURIComponent(product.slug)}`,
+      ogImageAlt: `${product.name} 졸업 시계 (${ev.graduationText})`,
       rootHtml: buildProductBodyHtml(product, rankingItem, cat, snapshot, limitsMap, kdca),
     });
     writePage(route, html);
@@ -857,6 +867,7 @@ Sitemap: ${SITE_URL}/sitemap.xml
   // 6. SEO 메타 태그 전수 검증 (고유 title, description, og:title, og:description, og:image, canonical)
   const seenTitles = new Set();
   const seenDescs = new Set();
+  const seenOgImages = new Set();
   const seenCanonicals = new Set();
   for (const entry of sitemapUrls) {
     const rel = entry.loc.replace(SITE_URL, '').replace(/^\/+/, '');
@@ -878,11 +889,15 @@ Sitemap: ${SITE_URL}/sitemap.xml
     if (seenDescs.has(descMatch[1])) {
       throw new Error(`[prerender] 중복 description 발견: ${entry.loc}`);
     }
+    if (seenOgImages.has(ogImgMatch[1])) {
+      throw new Error(`[prerender] 중복 og:image 발견: ${ogImgMatch[1]} (${entry.loc})`);
+    }
     if (seenCanonicals.has(canonMatch[1])) {
       throw new Error(`[prerender] 중복 canonical 발견: ${canonMatch[1]}`);
     }
     seenTitles.add(titleMatch[1]);
     seenDescs.add(descMatch[1]);
+    seenOgImages.add(ogImgMatch[1]);
     seenCanonicals.add(canonMatch[1]);
   }
 
@@ -890,7 +905,7 @@ Sitemap: ${SITE_URL}/sitemap.xml
     `[prerender] 완료: SITE_URL=${SITE_URL}, 총 ${sitemapUrls.length}개 정적 HTML 페이지(실계산 결과 포함) + sitemap.xml + robots.txt 생성`
   );
   console.log(
-    `[prerender] SEO 메타 검증 통과: 고유 title ${seenTitles.size}건 · 고유 description ${seenDescs.size}건 · og:title/og:description/og:image/canonical ${seenCanonicals.size}건 확인`
+    `[prerender] SEO 메타 검증 통과: 고유 title ${seenTitles.size}건 · 고유 description ${seenDescs.size}건 · 고유 og:image ${seenOgImages.size}건 · canonical ${seenCanonicals.size}건 확인`
   );
 }
 

@@ -1,13 +1,15 @@
-// 역할: 종이 줄자·캘린더 콘셉트 졸업 결론 히어로 카드 및 즉시 행동 3버튼(졸업 카드 만들기·당근 글 복사·.ics 알림 저장) 컴포넌트
+// 역할: 종이 줄자·캘린더 콘셉트 졸업 결론 히어로 카드, P15/P50/P85 시나리오 비교 및 즉시 행동 3버튼(졸업 카드 만들기·당근 글 복사·.ics 알림 저장) 컴포넌트
 import { ArrowUpRight, CalendarPlus, Check, Copy, ImagePlus } from 'lucide-react';
 import { formatKrw } from '../lib/growth';
 import { resolveGenRankUrl } from '../lib/genrankLinks';
-import type { ChildProfile, ProductGraduationResult } from '../types';
+import type { ChildProfile, KdcaGrowthDataset, ProductGraduationResult } from '../types';
+import { GrowthScenarioStrip } from './GrowthScenarioStrip';
 
 interface GraduationVerdictBannerProps {
   result: ProductGraduationResult | null;
   productOptions: ProductGraduationResult[];
   child: ChildProfile;
+  kdca: KdcaGrowthDataset;
   onSelectProduct: (slug: string) => void;
   measurementWeekLabel: string;
   categoryGenrankUrl: string;
@@ -277,6 +279,7 @@ export function GraduationVerdictBanner({
   result,
   productOptions,
   child,
+  kdca,
   onSelectProduct,
   measurementWeekLabel,
   categoryGenrankUrl,
@@ -316,7 +319,7 @@ export function GraduationVerdictBanner({
     <section
       id="graduation-verdict-anchor"
       aria-label="선택 제품 졸업 시계"
-      className="scroll-mt-16 paper-card ruler-edge-top px-4 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-5 space-y-4"
+      className="scroll-mt-16 paper-card ruler-edge-top px-4 pt-4 pb-3.5 sm:px-6 sm:pt-5 sm:pb-5 space-y-3 sm:space-y-3.5"
     >
       {/* Top row: quiet kicker + compact selector */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -328,6 +331,14 @@ export function GraduationVerdictBanner({
             <>
               <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap">AI #{result.item.rank}</span>
+            </>
+          )}
+          {result.item.rank !== null && result.valueRank !== null && result.rankDelta !== null && result.rankDelta > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-bold text-[#2D6A4F] whitespace-nowrap">
+                가성비 #{result.valueRank} (↑{result.rankDelta})
+              </span>
             </>
           )}
           {isSoon && dDayRemaining !== null && (
@@ -425,12 +436,15 @@ export function GraduationVerdictBanner({
         <GrowthRulerSvg metric={rulerMetric} isExpired={isExpired} isSoon={isSoon} />
       )}
 
+      {/* P15 / P50 / P85 Growth Speed 3-Scenario Comparison (always visible, no tab switching) */}
+      <GrowthScenarioStrip result={result} child={child} kdca={kdca} variant="compact" />
+
       {/* Instant 3-button horizontal row (>=44px touch targets, 1 line even at 360px) */}
-      <div className="grid grid-cols-[1.18fr_0.96fr_1fr] gap-1.5 sm:gap-2 pt-1">
+      <div className="grid grid-cols-[1.18fr_0.96fr_1fr] gap-1.5 sm:gap-2 pt-0.5">
         <button
           type="button"
           onClick={onOpenShareCard}
-          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-3 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] text-[11px] sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-3 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-[#FFFFFF] text-xs sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
         >
           <ImagePlus className="hidden sm:block w-4 h-4 shrink-0" strokeWidth={1.8} />
           <span>졸업 카드 만들기</span>
@@ -439,7 +453,7 @@ export function GraduationVerdictBanner({
         <button
           type="button"
           onClick={() => onCopyCarrotDraft(result)}
-          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-2.5 rounded-lg bg-[#FFFFFF] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1F2421] text-[11px] sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-2.5 rounded-lg bg-[#FFFFFF] border border-[#D2C9B8] hover:bg-[#F4EFE6] text-[#1F2421] text-xs sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
         >
           {carrotCopied ? (
             <Check className="hidden sm:block w-4 h-4 shrink-0 text-[#1B4332]" strokeWidth={2} />
@@ -453,7 +467,7 @@ export function GraduationVerdictBanner({
           type="button"
           disabled={!isRegistered || result.remainingMonths === null || result.remainingMonths <= 0}
           onClick={() => onDownloadIcs(result)}
-          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-2.5 rounded-lg bg-[#FBF8F3] border border-[#D2C9B8] hover:bg-[#F4EFE6] disabled:opacity-50 disabled:cursor-not-allowed text-[#1B4332] text-[11px] sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] px-1.5 sm:px-2.5 rounded-lg bg-[#FBF8F3] border border-[#D2C9B8] hover:bg-[#F4EFE6] disabled:opacity-50 disabled:cursor-not-allowed text-[#1B4332] text-xs sm:text-sm font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer"
         >
           <CalendarPlus className="hidden sm:block w-4 h-4 shrink-0" strokeWidth={1.7} />
           <span>.ics 알림 저장</span>
@@ -461,7 +475,7 @@ export function GraduationVerdictBanner({
       </div>
 
       {/* Quiet unboxed GenRank attribution footer */}
-      <div className="paper-divider pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#545B56] tabular-nums">
+      <div className="paper-divider pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#545B56] tabular-nums">
         <a
           href={resolveGenRankUrl(result.spec.categoryKey, result.item.genrankUrl || categoryGenrankUrl)}
           target="_blank"
@@ -478,7 +492,7 @@ export function GraduationVerdictBanner({
           <ArrowUpRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
         </a>
         {result.spec.priceKrw > 0 && (
-          <span className="text-[#6E746F]">정가 {formatKrw(result.spec.priceKrw)}</span>
+          <span className="text-[#545B56] whitespace-nowrap">정가 {formatKrw(result.spec.priceKrw)}</span>
         )}
       </div>
     </section>

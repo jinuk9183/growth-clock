@@ -982,12 +982,34 @@ export default function App() {
                   setDataSourceMode('snapshot');
                   setFallbackBannerReason('manual_snapshot');
                 }}
+                onUseDefault={() => {
+                  setSearchQuery('');
+                  setSelectedSlug(null);
+                  setChild(DEFAULT_CHILD);
+                  setActiveCategorySlug('products-baby-strollers');
+                  window.history.pushState({}, '', '/');
+                  void fetchSnapshot('normal');
+                }}
               />
             )}
 
             {loading ? (
               <div className="space-y-3">
-                {slowLoading && <SlowLoadingBanner />}
+                {slowLoading && (
+                  <SlowLoadingBanner
+                    onUseDefault={() => {
+                      activeFetchRef.current?.abort();
+                      setLoading(false);
+                      setSlowLoading(false);
+                      setApiError(null);
+                      setDemoNotice(null);
+                      setForcedEmptyState(false);
+                      setDataSourceMode('snapshot');
+                      setFallbackBannerReason('manual_snapshot');
+                      window.history.pushState({}, '', '/');
+                    }}
+                  />
+                )}
                 <LoadingSkeleton />
               </div>
             ) : activeCategory ? (
@@ -1006,6 +1028,16 @@ export default function App() {
                       window.history.pushState({}, '', '/');
                       void fetchSnapshot('normal');
                     }}
+                    onUseDefault={() => {
+                      setSearchQuery('');
+                      setSelectedSlug(null);
+                      setChild(DEFAULT_CHILD);
+                      setForcedEmptyState(false);
+                      setDemoNotice(null);
+                      setActiveCategorySlug('products-baby-strollers');
+                      window.history.pushState({}, '', '/');
+                      void fetchSnapshot('normal');
+                    }}
                     otherCategories={otherCategories}
                     onSelectCategory={(slug) => {
                       setForcedEmptyState(false);
@@ -1015,11 +1047,12 @@ export default function App() {
                   />
                 ) : (
                   <>
-                    {/* ② First-screen element 2: Hero graduation card + 3 instant horizontal buttons */}
+                    {/* ② First-screen element 2: Hero graduation card + P15/P50/P85 + 3 instant horizontal buttons */}
                     <GraduationVerdictBanner
                       result={selectedResult}
                       productOptions={allCategoryProducts}
                       child={child}
+                      kdca={kdca}
                       onSelectProduct={setSelectedSlug}
                       measurementWeekLabel={activeMeasurementWeekLabel}
                       categoryGenrankUrl={activeCategoryGenrankUrl}

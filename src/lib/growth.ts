@@ -408,3 +408,128 @@ export function computeCategoryGapSummary(
   };
 }
 
+export interface GrowthScenarioItem {
+  percentile: 15 | 50 | 85;
+  label: string;
+  shortLabel: string;
+  isBaseline: boolean;
+  status: GraduationStatus;
+  remainingMonths: number | null;
+  graduationDate: Date | null;
+  graduationYearMonth: string;
+  dailyCostKrw: number | null;
+  deltaMonthsVsP50: number | null;
+  deltaDailyCostVsP50: number | null;
+  diffLabel: string;
+}
+
+/**
+ * Computes P15 (slow), P50 (average), and P85 (fast) graduation & daily-cost scenarios
+ * for a given product using the existing KDCA 2017 growth chart functions.
+ * Guarantees no NaN or negative remaining months in display outputs.
+ */
+export function evaluateGrowthScenarios(
+  result: ProductGraduationResult,
+  child: ChildProfile,
+  kdca: KdcaGrowthDataset
+): GrowthScenarioItem[] | null {
+  if (result.spec.specStatus !== 'registered') return null;
+
+  const hSeries = kdca.heightCm[child.sex];
+  const wSeries = kdca.weightKg[child.sex];
+  const ageMonths = Number.isFinite(child.ageMonths) ? Math.max(0, Math.min(216, child.ageMonths)) : 14;
+  const hRow = interpolateAnchorRow(hSeries, ageMonths);
+  const wRow = interpolateAnchorRow(wSeries, ageMonths);
+
+  const defs: Array<{ percentile: 15 | 50 | 85; label: string; shortLabel: string }> = [
+    { percentile: 15, label: 'P15 느림', shortLabel: 'P15 느림' },
+    { percentile: 50, label: 'P50 평균', shortLabel: 'P50 평균' },
+    { percentile: 85, label: 'P85 빠름', shortLabel: 'P85 빠름' },
+  ];
+
+  const evaluated = defs.map((def) => {
+    const hVal = valueAtPercentile(hRow, def.percentile);
+    const wVal = valueAtPercentile(wRow, def.percentile);
+    const syntheticChild: ChildProfile = {
+      ...child,
+      ageMonths,
+      heightCm: Number.isFinite(hVal) ? Math.round(hVal * 10) / 10 : child.heightCm,
+      weightKg: Number.isFinite(wVal) ? Math.round(wVal * 10) / 10 : child.weightKg,
+    };
+    const ev = evaluateProductGraduation(result.item, result.spec, syntheticChild, kdca);
+    const safeRem =
+      ev.remainingMonths !== null && Number.isFinite(ev.remainingMonths)
+        ? Math.max(0, Math.round(ev.remainingMonths * 10) / 10)
+        : null;
+    const safeCost =
+      ev.dailyCostKrw !== null && Number.isFinite(ev.dailyCostKrw) && ev.dailyCostKrw > 0
+        ? Math.round(ev.dailyCostKrw)
+        : null;
+    return { def, ev, safeRem, safeCost };
+  });
+
+  const p50 = evaluated[1];
+  const p50Rem = p50.safeRem;
+  const p50Cost = p50.safeCost;
+
+  return evaluated.map(({ def, ev, safeRem, safeCost }) => {
+    const isBaseline = def.percentile === 50;
+    const graduationYearMonth =
+      ev.graduationDate && safeRem !== null && safeRem > 0
+        ? `${ev.graduationDate.getFullYear()}.${String(ev.graduationDate.getMonth() + 1).padStart(2, '0')}`
+        : safeRem === 0
+          ? '한도 도달'
+          : '미등록';
+
+    const deltaMonthsVsP50 =
+      !isBaseline && safeRem !== null && p50Rem !== null
+        ? Math.round((safeRem - p50Rem) * 10) / 10
+        : isBaseline
+          ? 0
+          : null;
+
+    const deltaDailyCostVsP50 =
+      !isBaseline && safeCost !== null && p50Cost !== null
+        ? Math.round(safeCost - p50Cost)
+        : isBaseline
+          ? 0
+          : null;
+
+    let diffLabel = '기준';
+    if (!isBaseline) {
+      const parts: string[] = [];
+      if (deltaMonthsVsP50 !== null) {
+        parts.push(
+          deltaMonthsVsP50 === 0
+            ? '0개월'
+            : `${deltaMonthsVsP50 > 0 ? '+' : ''}${deltaMonthsVsP50.toFixed(1)}개월`
+        );
+      }
+      if (deltaDailyCostVsP50 !== null) {
+        parts.push(
+          deltaDailyCostVsP50 === 0
+            ? '0원/일'
+            : `${deltaDailyCostVsP50 > 0 ? '+' : ''}${deltaDailyCostVsP50.toLocaleString('ko-KR')}원/일`
+        );
+      }
+      diffLabel = parts.length > 0 ? parts.join(' / ') : '동일';
+    }
+
+    return {
+      percentile: def.percentile,
+      label: def.label,
+      shortLabel: def.shortLabel,
+      isBaseline,
+      status: ev.status,
+      remainingMonths: safeRem,
+      graduationDate: ev.graduationDate,
+      graduationYearMonth,
+      dailyCostKrw: safeCost,
+      deltaMonthsVsP50,
+      deltaDailyCostVsP50,
+      diffLabel,
+    };
+  });
+}
+
+

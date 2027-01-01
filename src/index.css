@@ -68,7 +68,7 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: var(--leading-body);
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -78,7 +78,7 @@
     font-size: var(--text-body);
     line-height: var(--leading-body);
     margin: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
     text-rendering: optimizeLegibility;
   }
 

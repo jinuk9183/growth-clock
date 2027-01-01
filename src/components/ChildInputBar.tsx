@@ -253,7 +253,7 @@ export function ChildInputBar({
                   <button
                     type="button"
                     onClick={() => handleSexChange('male')}
-                    className={`min-h-[38px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[44px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
                       sexDraft === 'male'
                         ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
                         : 'text-[#545B56] hover:text-[#1F2421]'
@@ -264,7 +264,7 @@ export function ChildInputBar({
                   <button
                     type="button"
                     onClick={() => handleSexChange('female')}
-                    className={`min-h-[38px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[44px] text-sm font-medium rounded-md transition-colors cursor-pointer ${
                       sexDraft === 'female'
                         ? 'bg-[#FFFFFF] text-[#1B4332] border border-[#E5DFD3]'
                         : 'text-[#545B56] hover:text-[#1F2421]'
@@ -284,7 +284,7 @@ export function ChildInputBar({
                   <button
                     type="button"
                     onClick={() => setAgeInputMode(ageInputMode === 'months' ? 'birthDate' : 'months')}
-                    className="text-xs text-[#1B4332] underline underline-offset-2 cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[28px] px-1 text-xs font-medium text-[#1B4332] underline underline-offset-2 cursor-pointer whitespace-nowrap"
                   >
                     {ageInputMode === 'months' ? '생년월일 입력' : '개월 수 입력'}
                   </button>

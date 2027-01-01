@@ -246,6 +246,20 @@ export function InsightBanner({
     return '같은 AI 추천 제품인데 체급별 졸업 시점 비교';
   }, [scenarioComparisons, scenario]);
 
+  // Biggest AI rank vs actual daily-cost value rank reversal (computed dynamically)
+  const topReversal = useMemo(() => {
+    const candidates = results.filter(
+      (r) =>
+        r.item.rank !== null &&
+        r.valueRank !== null &&
+        r.rankDelta !== null &&
+        r.rankDelta > 0 &&
+        r.dailyCostKrw !== null
+    );
+    if (candidates.length === 0) return null;
+    return [...candidates].sort((a, b) => (b.rankDelta ?? 0) - (a.rankDelta ?? 0))[0];
+  }, [results]);
+
   // Break-even D-Day target product (selected priced registered item, or fallback top priced AI item)
   const breakEvenTarget = useMemo(() => {
     if (
@@ -347,14 +361,30 @@ export function InsightBanner({
       aria-label="반전 데이터 발견"
       className="space-y-3"
     >
-      {/* Discovery 1: Percentile graduation speed reversal */}
+      {/* Discovery 1: Percentile graduation speed reversal + 3-source data fusion */}
       <div className="paper-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] font-semibold text-[#1B4332]">반전 발견 01</p>
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-semibold text-[#1B4332] break-keep">
+              3종 공식 데이터 교차 결합 · 질병관리청 2017 성장도표 × 제조사 한도 × GenRank AI 주간 순위
+            </p>
             <h2 className="text-sm sm:text-base font-bold text-[#1F2421] tracking-tight break-keep leading-[1.45] tabular-nums">
               {discoveryOneHeadline}
             </h2>
+            {topReversal && (
+              <button
+                type="button"
+                onClick={() => onJumpToBetterValue(topReversal.item.slug)}
+                className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-md bg-[#EBF3EE] border border-[#1B4332]/25 text-xs font-semibold text-[#1B4332] hover:bg-[#DFECE4] tabular-nums text-left cursor-pointer"
+              >
+                <span className="whitespace-nowrap">
+                  AI #{topReversal.item.rank} → 실제 가성비 #{topReversal.valueRank}위 (↑{topReversal.rankDelta})
+                </span>
+                <span className="text-[#1F2421] font-medium truncate max-w-[200px]">
+                  {topReversal.spec.name.split(' (')[0]}
+                </span>
+              </button>
+            )}
           </div>
 
           <div
