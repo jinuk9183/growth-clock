@@ -1,9 +1,46 @@
 # 몇 달 더 쓰나요? — 아이 성장 졸업 시계
 
-내일 유모차·카시트·아기띠를 결제하거나 당근에서 중고로 사기 전날 밤, 우리 아이 키·몸무게로 몇 달 더 쓸 수 있는지와 하루당 실제 비용을 10초 만에 견주는 부모를 위해 만들었습니다.
+내일 유모차·카시트·아기띠를 결제하거나 당근에서 중고로 사기 전날 밤, 우리 아이 키·몸무게로 몇 달 더 쓸 수 있는지와 하루당 실제 비용을 10초 만에 견주는 부모를 위해 만들었습니다. 「몇 달 더 쓰나요?」는 AI 추천 육아용품의 '졸업' 시계입니다.
+
+**차별점 — 단순 의류 계절 추천이 아닙니다**: 카시트·유모차·아기띠 **34개 제품 한도 + KS 유아동 의류 7호(80~140호)** 교차 계산, 질병관리청 2017 성장도표 **P15/P50/P85 성장 속도 3시나리오 병목 비교**, **하루 실제 비용(원/일)과 AI 순위 역전(↑계단)** 사분면, **졸업 D-90 당근 판매 타이밍 `.ics`·D-Day 알림·성장 기록 변화 추적**까지 한 화면에 묶은 종합 육아용품 졸업 시계입니다.
 
 - **배포 주소**: https://growth-clock-xivw.vercel.app/
 - **시연 영상 (YouTube)**: https://www.youtube.com/watch?v=TaEwcAIjshU
+
+## 실제 호출하는 GenRank API v2 업스트림 (서버리스 코드 대조, 2027-01-01)
+
+```http
+GET https://www.genrank.com/api/v2/categories?language=ko
+GET https://www.genrank.com/api/v2/categories/products-baby-strollers/rankings?language=ko&limit=50
+GET https://www.genrank.com/api/v2/categories/products-baby/rankings?language=ko&limit=50
+GET https://www.genrank.com/api/v2/categories/products-baby-clothing/rankings?language=ko&limit=50
+Authorization: Bearer $GENRANK_API_KEY   (서버 환경변수 전용 · 브라우저 번들 노출 0건)
+```
+
+- `api/categories.ts` → `fetchGenRankEndpoint('categories', { language: 'ko' })` (기본 베이스 `https://www.genrank.com/api/v2`).
+- `api/rankings.ts` → `categories/{slug}/rankings?language=ko` (slug: `products-baby-strollers` · `products-baby` · `products-baby-clothing`).
+- `api/snapshot.ts` · `api/rank-shift.ts` → `server/genrankProxy.ts`의 `TARGET_RANKING_SLUGS` 3개를 `categories/{slug}/rankings?language=ko&limit=50`으로 병렬 호출하고 응답 `rankings`·`week_start`·`methodology_version`을 주간 캐시(`data/weekly-cache/<weekKey>.json`)에 저장. 실패·키 없음 시 `data/genrank-snapshot.json`(2026-W52 · 2026-12-20)으로 자동 폴백.
+- `scripts/fetch-snapshot.mjs`(주간 스냅샷 갱신) → 같은 베이스에서 `categories/{slug}/matrix?language=ko` · `citations?language=ko` · `history?language=ko`를 추가 호출.
+
+## 모바일 360/390px 실측 (라이브 배포 기준, 스크롤 없이 보는 시각 근거)
+
+| 뷰포트 | `scrollWidth / innerWidth` | 가로 넘침 | 스크롤 후 `header.getBoundingClientRect().top` | 헤더 `position` / 높이 | 주요 터치 타깃 실측 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 360×800 (Android) | `360 / 360` | **0px** | **0** (scrollY 600) | `sticky` / **57px** | 헤더 도움말 44×44 · 카테고리 탭 44px · 즉시 행동 3버튼 44px |
+| 390×844 (iPhone) | `390 / 390` | **0px** | **0** (scrollY 600) | `sticky` / **57px** | 헤더 도움말 44×44 · 카테고리 탭 44px · 즉시 행동 3버튼 44px |
+| 1440×900 (PC) | `1440 / 1440` | 0px | 0 (scrollY 0·377·819·1441) | `sticky` / 57px | — |
+
+- `html, body { overflow-x: clip }` 적용 후 scrollY 600에서도 상단 헤더가 `top: 0`(높이 57px, `sticky`)에 고정되고, 360px·390px 모두 가로 넘침은 0px입니다.
+
+| 모바일 390px 첫 화면 | 모바일 390px 스크롤 후 고정 헤더 (scrollY 600) | 모바일 360px 스크롤 후 고정 헤더 |
+| :---: | :---: | :---: |
+| ![모바일 390px](docs/screenshots/mobile-390.png) | ![모바일 390px 고정 헤더](docs/screenshots/mobile-390-sticky.png) | ![모바일 360px 고정 헤더](docs/screenshots/mobile-360-sticky.png) |
+| 390×844 · 가로 넘침 0px · 졸업 눈금자 카드 · 즉시 행동 3버튼(각 44px) | scrollY 600에서도 헤더 `top 0` · 높이 57px · `sticky` | 360×800 · 가로 넘침 0px · 헤더 `top 0` 유지 |
+
+| 성장 속도 3시나리오 비교 P15/P50/P85 (PC) | 모바일 오류 복구 UI `?state=error` (390×844) |
+| :---: | :---: |
+| ![성장 속도 3시나리오 비교](docs/screenshots/desktop-growth-scenarios.png) | ![모바일 390px 오류 상태 복구 UI](docs/screenshots/mobile-390-state-error.png) |
+| 졸업 배너 안에서 P15 느림 · P50 평균 · P85 빠름 3시나리오를 한눈에 비교 | `다시 불러오기` · `스냅샷만 보기` · `기본 조건으로 보기` 3개 복구 버튼 |
 
 ## 실행 방법 (Quick Start)
 
@@ -29,7 +66,27 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 
 ---
 
-## 스크린샷
+## v8 업데이트 요약 (README·제출 설명 보강, 2027-01-01)
+
+- **실제 호출 GenRank API v2 업스트림 전체 URL를 문서 최상단 코드 블록에 노출**: `api/categories.ts` · `api/rankings.ts` · `api/snapshot.ts` · `api/rank-shift.ts` · `server/genrankProxy.ts` 코드와 1:1 대조한 4개 URL + 인증 헤더. 키는 서버 전용이며 브라우저 번들 노출 0건.
+- **모바일 360/390px 시각 근거를 상단으로 이동**: 실측 표(가로 넘침 0px · scrollY 600 header top 0 · 높이 57px · 주요 터치 타깃 44px)와 대표 스크린샷 5장(`mobile-390.png` · `mobile-390-sticky.png` · `mobile-360-sticky.png` · `desktop-growth-scenarios.png` · `mobile-390-state-error.png`)을 스크롤 없이 먼저 배치.
+- **독창성 차별점을 첫 문단에 명시**: 의류 계절 추천이 아니라 카시트·유모차·아기띠 34개 + KS 의류 7호 교차 계산 · P15/P50/P85 성장 속도 3시나리오 병목 비교 · 하루 실제 비용(원/일)과 AI 순위 역전(↑계단) · 졸업 D-90 `.ics`·성장 기록 변화 추적까지 묶은 종합 육아용품 졸업 시계.
+- 앱 코드(`src/`, `api/`, `scripts/`)와 `docs/screenshots/` 이미지는 v7(`ccd35c1`) 그대로 유지했습니다.
+
+---
+
+## v7 업데이트 요약 (2027-01-01)
+
+- **`header.sticky` 고정 버그 수정**: `src/index.css`의 `html`, `body`에 있던 `overflow-x: hidden`을 `overflow-x: clip`으로 교체해, 스크롤해도 상단 헤더가 화면 맨 위(`top: 0`)에 그대로 고정됩니다.
+- **성장 속도 3시나리오 비교 (P15 느림 / P50 평균 / P85 빠름)**: `GrowthScenarioStrip` + `evaluateGrowthScenarios()`가 질병관리청 2017 성장도표의 세 백분위 곡선을 따라 성장할 때의 졸업 연월 · 남은 개월 · 하루당 비용 · P50 대비 차이(개월/원)를 졸업 배너 안에서 항상 보여 줍니다. 예: 조이 아이스핀 360(`P50 34.0개월 703원/일` vs `P85 29.6개월 808원/일`, `-4.4개월 / +105원/일`), 스토케 요요 3(`P50 22.0개월 1,001원/일` vs `P85 14.8개월 1,487원/일`, `-7.2개월 / +486원/일`).
+  - 일부 제품은 P15와 P50이 같은 값으로 나오는데, 느린 성장 곡선(P15)에서도 제품 권장 월령 상한이 신장·체중 한도보다 먼저 걸려 두 시나리오의 졸업 시점이 같아지기 때문입니다(계산상 정확한 값이며 P50 대비 차이는 `0개월 / 0원/일`).
+- **오류·지연·빈 결과 복구 UI 강화 (`?state=slow|empty|error`)**: 오류 화면에 `다시 불러오기` · `스냅샷만 보기` · `기본 조건으로 보기` 3개 버튼, 지연 배너(2초 초과)에 `기본 조건으로 보기`, 빈 결과 화면에 `다시 불러오기` · `기본 조건으로 보기`를 추가해 어느 상태에서든 한 번에 정상 화면으로 돌아올 수 있습니다.
+- **페이지별 `og:image` 메타 분기**: `usePageMeta.ts`와 `scripts/prerender.mjs`가 홈(`?scope=home`) · 카테고리(`?scope=category&c=...`) · 제품(`?scope=item&i=...`)마다 서로 다른 `og:image` · `twitter:image` · `og:image:alt`를 내보내고, 프리렌더 빌드가 45개 페이지의 고유 `og:image`를 자동 검증합니다.
+- **v7 스크린샷 13장 재촬영**: 아래 전체 스크린샷의 PC 7장 · 모바일 6장을 라이브 배포(2026-12-27 주차)에서 다시 촬영해 `docs/screenshots/`에 반영했습니다.
+
+---
+
+## 전체 스크린샷 (PC 7장 · 모바일 6장)
 
 | PC 홈 (첫 화면) | PC 성장곡선 |
 | :---: | :---: |
@@ -43,48 +100,20 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 | :---: | :---: |
 | ![모바일 390px](docs/screenshots/mobile-390.png) | ![모바일 360px](docs/screenshots/mobile-360.png) |
 
-| 공유 카드 모달 (모바일 390px) |
-| :---: |
-| ![공유 카드 모달](docs/screenshots/mobile-390-share-card.png) |
-| `졸업 카드 만들기` 버튼으로 여는 1080×1350 공유 카드 미리보기 모달 |
-
-| 첫 화면 주간 순위 변동 시계 (PC 1440×900) |
-| :---: |
-| ![첫 화면 주간 순위 변동 시계](docs/screenshots/desktop-weekly-shift.png) |
-| 주간 헤드라인 변동과 급상승·급하강 상위 3개를 보여 주는 첫 화면 |
+| 공유 카드 모달 (모바일 390px) | 첫 화면 주간 순위 변동 시계 (PC 1440×900) |
+| :---: | :---: |
+| ![공유 카드 모달](docs/screenshots/mobile-390-share-card.png) | ![첫 화면 주간 순위 변동 시계](docs/screenshots/desktop-weekly-shift.png) |
+| `졸업 카드 만들기` 버튼으로 여는 1080×1350 공유 카드 미리보기 모달 | 주간 헤드라인 변동과 급상승·급하강 상위 3개를 보여 주는 첫 화면 |
 
 | 성장 속도 3시나리오 비교 (PC, v7) | 오류 상태 복구 UI `?state=error` (PC, v7) |
 | :---: | :---: |
 | ![성장 속도 3시나리오 비교](docs/screenshots/desktop-growth-scenarios.png) | ![오류 상태 복구 UI](docs/screenshots/desktop-state-error.png) |
 | 졸업 배너 안에서 P15 느림 · P50 평균 · P85 빠름 3시나리오를 한눈에 비교 | `다시 불러오기` · `스냅샷만 보기` · `기본 조건으로 보기` 3개 복구 버튼 |
 
-| 모바일 390px 스크롤 후 고정 헤더 (v7) | 모바일 360px 스크롤 후 고정 헤더 (v7) |
-| :---: | :---: |
-| ![모바일 390px 스크롤 고정 헤더](docs/screenshots/mobile-390-sticky.png) | ![모바일 360px 스크롤 고정 헤더](docs/screenshots/mobile-360-sticky.png) |
-| `overflow-x: clip` 적용 후 scrollY 600에서도 헤더 `top: 0` 고정 | 360px에서도 가로 넘침 0px · 헤더 고정 유지 |
-
-| 모바일 390px 오류 상태 복구 UI `?state=error` (v7) |
-| :---: |
-| ![모바일 390px 오류 상태 복구 UI](docs/screenshots/mobile-390-state-error.png) |
-
----
-
-## v7 업데이트 요약 (2027-01-01)
-
-- **`header.sticky` 고정 버그 수정**: `src/index.css`의 `html`, `body`에 있던 `overflow-x: hidden`을 `overflow-x: clip`으로 교체해, 스크롤해도 상단 헤더가 화면 맨 위(`top: 0`)에 그대로 고정됩니다.
-- **성장 속도 3시나리오 비교 (P15 느림 / P50 평균 / P85 빠름)**: `GrowthScenarioStrip` + `evaluateGrowthScenarios()`가 질병관리청 2017 성장도표의 세 백분위 곡선을 따라 성장할 때의 졸업 연월 · 남은 개월 · 하루당 비용 · P50 대비 차이(개월/원)를 졸업 배너 안에서 항상 보여 줍니다. 예: 조이 아이스핀 360(`P50 34.0개월 703원/일` vs `P85 29.6개월 808원/일`, `-4.4개월 / +105원/일`), 스토케 요요 3(`P50 22.0개월 1,001원/일` vs `P85 14.8개월 1,487원/일`, `-7.2개월 / +486원/일`).
-  - 일부 제품은 P15와 P50이 같은 값으로 나오는데, 느린 성장 곡선(P15)에서도 제품 권장 월령 상한이 신장·체중 한도보다 먼저 걸려 두 시나리오의 졸업 시점이 같아지기 때문입니다(계산상 정확한 값이며 P50 대비 차이는 `0개월 / 0원/일`).
-- **오류·지연·빈 결과 복구 UI 강화 (`?state=slow|empty|error`)**: 오류 화면에 `다시 불러오기` · `스냅샷만 보기` · `기본 조건으로 보기` 3개 버튼, 지연 배너(2초 초과)에 `기본 조건으로 보기`, 빈 결과 화면에 `다시 불러오기` · `기본 조건으로 보기`를 추가해 어느 상태에서든 한 번에 정상 화면으로 돌아올 수 있습니다.
-- **페이지별 `og:image` 메타 분기**: `usePageMeta.ts`와 `scripts/prerender.mjs`가 홈(`?scope=home`) · 카테고리(`?scope=category&c=...`) · 제품(`?scope=item&i=...`)마다 서로 다른 `og:image` · `twitter:image` · `og:image:alt`를 내보내고, 프리렌더 빌드가 45개 페이지의 고유 `og:image`를 자동 검증합니다.
-- **v7 스크린샷 13장 재촬영**: 위 스크린샷 표의 PC 7장 · 모바일 6장을 라이브 배포(2026-12-27 주차 · v7)에서 다시 촬영해 `docs/screenshots/`에 반영했습니다.
-
-### 모바일 360px · 390px 시각 검증 (v7 라이브 실측)
-
-| 뷰포트 | `document.documentElement.scrollWidth` / `window.innerWidth` | 가로 넘침 | 스크롤 후 `header.getBoundingClientRect().top` | 헤더 `position` / 높이 |
-| :--- | :--- | :--- | :--- | :--- |
-| 360×800 (Android) | `360 / 360` | 0px | `0` (scrollY 600) | `sticky` / 57px |
-| 390×844 (iPhone) | `390 / 390` | 0px | `0` (scrollY 600) | `sticky` / 57px |
-| 1440×900 (PC) | `1440 / 1440` | 0px | `0` (scrollY 0 · 377 · 819 · 1441) | `sticky` / 57px |
+| 모바일 390px 스크롤 후 고정 헤더 (v7) | 모바일 360px 스크롤 후 고정 헤더 (v7) | 모바일 390px 오류 상태 복구 UI `?state=error` (v7) |
+| :---: | :---: | :---: |
+| ![모바일 390px 스크롤 고정 헤더](docs/screenshots/mobile-390-sticky.png) | ![모바일 360px 스크롤 고정 헤더](docs/screenshots/mobile-360-sticky.png) | ![모바일 390px 오류 상태 복구 UI](docs/screenshots/mobile-390-state-error.png) |
+| scrollY 600에서도 헤더 `top: 0` 고정 | 360px에서도 가로 넘침 0px · 헤더 고정 유지 | `다시 불러오기` · `스냅샷만 보기` · `기본 조건으로 보기` |
 
 ---
 
@@ -135,12 +164,18 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 
 ## GenRank API v2 연동 경로 및 개별 출처 링크
 
-| 카테고리 | 개별 GenRank.com 페이지 | 앱 서버 경로 | 업스트림 GenRank API v2 호출 | 측정 주 |
+| 카테고리 | 개별 GenRank.com 페이지 | 앱 서버 경로 | 업스트림 GenRank API v2 전체 URL | 측정 주 |
 | :--- | :--- | :--- | :--- | :--- |
-| 유모차·카시트 | https://www.genrank.com/ko-kr/c/products-baby-strollers | `GET /api/snapshot` · `GET /api/rankings` · `GET /api/rank-shift` | `GET /categories/products-baby-strollers/rankings?language=ko&limit=50` | `2026-W52 · 2026-12-20` |
-| 유아용품(아기띠) | https://www.genrank.com/ko-kr/c/products-baby | `GET /api/snapshot` · `GET /api/rankings` · `GET /api/rank-shift` | `GET /categories/products-baby/rankings?language=ko&limit=50` | `2026-W52 · 2026-12-20` |
-| 유아동 의류 | https://www.genrank.com/ko-kr/c/products-baby-clothing | `GET /api/snapshot` · `GET /api/rankings` · `GET /api/rank-shift` | `GET /categories/products-baby-clothing/rankings?language=ko&limit=50` | `2026-W52 · 2026-12-20` |
-| 카테고리 메타 | — | `GET /api/categories` | `GET /categories?language=ko` | — |
+| 유모차·카시트 | https://www.genrank.com/ko-kr/c/products-baby-strollers | `GET /api/snapshot` · `GET /api/rankings` · `GET /api/rank-shift` | `GET https://www.genrank.com/api/v2/categories/products-baby-strollers/rankings?language=ko&limit=50` | `2026-W52 · 2026-12-20` |
+| 유아용품(아기띠) | https://www.genrank.com/ko-kr/c/products-baby | `GET /api/snapshot` · `GET /api/rankings` · `GET /api/rank-shift` | `GET https://www.genrank.com/api/v2/categories/products-baby/rankings?language=ko&limit=50` | `2026-W52 · 2026-12-20` |
+| 유아동 의류 | https://www.genrank.com/ko-kr/c/products-baby-clothing | `GET /api/snapshot` · `GET /api/rankings` · `GET /api/rank-shift` | `GET https://www.genrank.com/api/v2/categories/products-baby-clothing/rankings?language=ko&limit=50` | `2026-W52 · 2026-12-20` |
+| 카테고리 메타 | — | `GET /api/categories` | `GET https://www.genrank.com/api/v2/categories?language=ko` | — |
+
+### GenRank 개별 카테고리·제품(엔티티) 링크 8개 (라이브 GenRank 페이지 링크에서 확인)
+
+- 카테고리 3개: https://www.genrank.com/ko-kr/c/products-baby-strollers · https://www.genrank.com/ko-kr/c/products-baby · https://www.genrank.com/ko-kr/c/products-baby-clothing
+- 개별 제품(엔티티) 5개: 조이 아이스핀 360 https://www.genrank.com/ko-kr/e/%EC%A1%B0%EC%9D%B4-%EC%95%84%EC%9D%B4%EC%8A%A4%ED%95%80-360 · 리안 솔로 https://www.genrank.com/ko-kr/e/%EB%A6%AC%EC%95%88-%EC%86%94%EB%A1%9C · 리안 그램플러스 https://www.genrank.com/ko-kr/e/%EB%A6%AC%EC%95%88-%EA%B7%B8%EB%9E%A8%ED%94%8C%EB%9F%AC%EC%8A%A4 · 싸이벡스 리베르(Cybex Libelle) https://www.genrank.com/ko-kr/e/cybex-libelle · 스토케 요요³(Stokke Yoyo³) https://www.genrank.com/ko-kr/e/stokke-yoyo%C2%B3
+- 주간 스냅샷 갱신 시 함께 호출: `https://www.genrank.com/api/v2/categories/{slug}/matrix?language=ko` · `citations?language=ko` · `history?language=ko`
 
 - 오류·지연·빈 결과 처리: 8초 타임아웃(`AbortController`), 2초 초과 지연 배너(`SlowLoadingBanner`), 실제/시뮬레이션 오류 시 `ApiErrorState`(스냅샷 표시 안내 + 재시도 + 스냅샷만 보기), 빈 검색/카테고리(`EmptySearchState` · `EmptyCategoryState` + 초기화/다른 카테고리 이동), 폴백 배너를 모두 연결했습니다.
 - 주간 스냅샷 갱신: `GENRANK_API_KEY=... npm run fetch:snapshot` (`.github/workflows/update-genrank-snapshot.yml`)
