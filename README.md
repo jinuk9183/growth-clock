@@ -53,11 +53,45 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 | ![첫 화면 주간 순위 변동 시계](docs/screenshots/desktop-weekly-shift.png) |
 | 주간 헤드라인 변동과 급상승·급하강 상위 3개를 보여 주는 첫 화면 |
 
+| 성장 속도 3시나리오 비교 (PC, v7) | 오류 상태 복구 UI `?state=error` (PC, v7) |
+| :---: | :---: |
+| ![성장 속도 3시나리오 비교](docs/screenshots/desktop-growth-scenarios.png) | ![오류 상태 복구 UI](docs/screenshots/desktop-state-error.png) |
+| 졸업 배너 안에서 P15 느림 · P50 평균 · P85 빠름 3시나리오를 한눈에 비교 | `다시 불러오기` · `스냅샷만 보기` · `기본 조건으로 보기` 3개 복구 버튼 |
+
+| 모바일 390px 스크롤 후 고정 헤더 (v7) | 모바일 360px 스크롤 후 고정 헤더 (v7) |
+| :---: | :---: |
+| ![모바일 390px 스크롤 고정 헤더](docs/screenshots/mobile-390-sticky.png) | ![모바일 360px 스크롤 고정 헤더](docs/screenshots/mobile-360-sticky.png) |
+| `overflow-x: clip` 적용 후 scrollY 600에서도 헤더 `top: 0` 고정 | 360px에서도 가로 넘침 0px · 헤더 고정 유지 |
+
+| 모바일 390px 오류 상태 복구 UI `?state=error` (v7) |
+| :---: |
+| ![모바일 390px 오류 상태 복구 UI](docs/screenshots/mobile-390-state-error.png) |
+
+---
+
+## v7 업데이트 요약 (2027-01-01)
+
+- **`header.sticky` 고정 버그 수정**: `src/index.css`의 `html`, `body`에 있던 `overflow-x: hidden`을 `overflow-x: clip`으로 교체해, 스크롤해도 상단 헤더가 화면 맨 위(`top: 0`)에 그대로 고정됩니다.
+- **성장 속도 3시나리오 비교 (P15 느림 / P50 평균 / P85 빠름)**: `GrowthScenarioStrip` + `evaluateGrowthScenarios()`가 질병관리청 2017 성장도표의 세 백분위 곡선을 따라 성장할 때의 졸업 연월 · 남은 개월 · 하루당 비용 · P50 대비 차이(개월/원)를 졸업 배너 안에서 항상 보여 줍니다. 예: 조이 아이스핀 360(`P50 34.0개월 703원/일` vs `P85 29.6개월 808원/일`, `-4.4개월 / +105원/일`), 스토케 요요 3(`P50 22.0개월 1,001원/일` vs `P85 14.8개월 1,487원/일`, `-7.2개월 / +486원/일`).
+  - 일부 제품은 P15와 P50이 같은 값으로 나오는데, 느린 성장 곡선(P15)에서도 제품 권장 월령 상한이 신장·체중 한도보다 먼저 걸려 두 시나리오의 졸업 시점이 같아지기 때문입니다(계산상 정확한 값이며 P50 대비 차이는 `0개월 / 0원/일`).
+- **오류·지연·빈 결과 복구 UI 강화 (`?state=slow|empty|error`)**: 오류 화면에 `다시 불러오기` · `스냅샷만 보기` · `기본 조건으로 보기` 3개 버튼, 지연 배너(2초 초과)에 `기본 조건으로 보기`, 빈 결과 화면에 `다시 불러오기` · `기본 조건으로 보기`를 추가해 어느 상태에서든 한 번에 정상 화면으로 돌아올 수 있습니다.
+- **페이지별 `og:image` 메타 분기**: `usePageMeta.ts`와 `scripts/prerender.mjs`가 홈(`?scope=home`) · 카테고리(`?scope=category&c=...`) · 제품(`?scope=item&i=...`)마다 서로 다른 `og:image` · `twitter:image` · `og:image:alt`를 내보내고, 프리렌더 빌드가 45개 페이지의 고유 `og:image`를 자동 검증합니다.
+- **v7 스크린샷 13장 재촬영**: 위 스크린샷 표의 PC 7장 · 모바일 6장을 라이브 배포(2026-12-27 주차 · v7)에서 다시 촬영해 `docs/screenshots/`에 반영했습니다.
+
+### 모바일 360px · 390px 시각 검증 (v7 라이브 실측)
+
+| 뷰포트 | `document.documentElement.scrollWidth` / `window.innerWidth` | 가로 넘침 | 스크롤 후 `header.getBoundingClientRect().top` | 헤더 `position` / 높이 |
+| :--- | :--- | :--- | :--- | :--- |
+| 360×800 (Android) | `360 / 360` | 0px | `0` (scrollY 600) | `sticky` / 57px |
+| 390×844 (iPhone) | `390 / 390` | 0px | `0` (scrollY 600) | `sticky` / 57px |
+| 1440×900 (PC) | `1440 / 1440` | 0px | `0` (scrollY 0 · 377 · 819 · 1441) | `sticky` / 57px |
+
 ---
 
 ## 핵심 기능 & 재방문 활용
 
 - **졸업 시계 & 3종 시각화**: 아이 정보 1줄 요약 바 바로 아래에서 성장곡선 교차점 · 수명 막대 비교 · 가성비 사분면(AI 순위 vs 원/일 비용)을 탭으로 전환합니다.
+- **성장 속도 3시나리오 비교 (v7)**: 졸업 배너 안에서 P15(느림) · P50(평균) · P85(빠름) 성장 곡선별 졸업 연월 · 남은 개월 · 하루 비용과 P50 대비 차이를 항상 표시합니다.
 - **재방문 활용 (성장 기록 변화 추적 + D-90·D-Day .ics 알림)**:
   - 첫 화면의 성장 기록 스트립에서 `[오늘 기록 저장]`을 누르면 브라우저(`localStorage`)에 저장되며, 직전 측정 대비 **키(+cm) · 몸무게(+kg) · 예상 졸업일(±N개월)** 변화를 즉시 표시합니다.
   - 6개월 이내 졸업 임박 제품에는 **`D-XX` 배지**를 띄우고, `.ics` 캘린더 저장 버튼으로 **졸업 D-90 판매 타이밍 + 졸업 D-Day 알림 2건**을 함께 추가할 수 있습니다.
@@ -93,9 +127,9 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 
 | 상태 | 쿼리 URL | 동작 |
 | :--- | :--- | :--- |
-| 지연(Slow) | `/?state=slow` | 서버 4.5초 지연 응답 → 2초 초과 시 `SlowLoadingBanner` 및 로딩 스켈레톤 표시(8초 초과 시 타임아웃 처리) |
-| 빈 결과(Empty) | `/?state=empty` | 빈 카테고리 응답 → `EmptyCategoryState`(원인 안내 + 재시도 + `스냅샷만 보기` 버튼) 표시 |
-| 오류(Error) | `/?state=error` (또는 `/?simulate=error`) | 503 오류 응답 → `ApiErrorState`(오류 안내 + 재시도 + `스냅샷만 보기` 버튼) 표시 |
+| 지연(Slow) | `/?state=slow` | 서버 4.5초 지연 응답 → 2초 초과 시 `SlowLoadingBanner`(경과 안내 + `기본 조건으로 보기`) 및 로딩 스켈레톤 표시(8초 초과 시 타임아웃 처리) |
+| 빈 결과(Empty) | `/?state=empty` | 빈 카테고리 응답 → `EmptyCategoryState`(원인 안내 + `다시 불러오기` + `기본 조건으로 보기` + 다른 카테고리 이동) 표시 |
+| 오류(Error) | `/?state=error` (또는 `/?simulate=error`) | 503 오류 응답 → `ApiErrorState`(오류 안내 + `다시 불러오기` + `스냅샷만 보기` + `기본 조건으로 보기`) 표시 |
 
 ---
 
@@ -117,6 +151,7 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 
 - **정적 프리렌더**: `scripts/prerender.mjs`가 홈(`/`), 카테고리(`/c/:slug`), 제품(`/item/:slug`) **총 45개 정적 HTML 페이지**와 `dist/sitemap.xml`, `dist/robots.txt`를 생성하고, 빌드 시 모든 페이지의 **고유 `title` · 고유 `description` · `og:title` · `og:description` · `og:image` · `canonical` 45건**을 자동 검증합니다.
 - **동적 메타 갱신**: 클라이언트 이동(`src/hooks/usePageMeta.ts`) 시에도 현재 선택된 카테고리/제품의 졸업 연월·남은 개월·하루 비용으로 `title`, `description`, `og:*`, `twitter:*`, `canonical`을 실시간 갱신합니다.
+- **페이지별 `og:image` 분기 (v7)**: 홈 `?scope=home`, 카테고리 `?scope=category&c=:slug`, 제품 `?scope=item&i=:slug`로 `og:image`·`twitter:image`·`og:image:alt`를 페이지마다 다르게 출력하고, 프리렌더 빌드가 45개 페이지 고유 `og:image` 중복 없음을 검증합니다.
 - **성장곡선 기준**: 질병관리청 × 대한소아청소년과학회 「2017 소아청소년 성장도표」 (`data/kdca-growth-2017.json`) — [공공데이터포털 15076588](https://www.data.go.kr/data/15076588/fileData.do) / [질병관리청 성장도표](https://knhanes.kdca.go.kr/knhanes/grtcht/main.do)
 - **보안 헤더**: `vercel.json`에 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` 적용
 
