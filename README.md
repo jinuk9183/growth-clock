@@ -22,6 +22,17 @@ Authorization: Bearer $GENRANK_API_KEY   (서버 환경변수 전용 · 브라�
 - `api/snapshot.ts` · `api/rank-shift.ts` → `server/genrankProxy.ts`의 `TARGET_RANKING_SLUGS` 3개를 `categories/{slug}/rankings?language=ko&limit=50`으로 병렬 호출하고 응답 `rankings`·`week_start`·`methodology_version`을 주간 캐시(`data/weekly-cache/<weekKey>.json`)에 저장. 실패·키 없음 시 `data/genrank-snapshot.json`(2026-W52 · 2026-12-20)으로 자동 폴백.
 - `scripts/fetch-snapshot.mjs`(주간 스냅샷 갱신) → 같은 베이스에서 `categories/{slug}/matrix?language=ko` · `citations?language=ko` · `history?language=ko`를 추가 호출.
 
+### GenRank API v2 응답 → 화면 핵심 계산 매핑표 (실측 응답·코드 대조, 2027-01-02)
+
+| GenRank API v2 응답 필드 (실측) | 매칭·변환 파일 · 함수 | 화면에 새로 만들어지는 결과 |
+| :--- | :--- | :--- |
+| `rankings[].slug` · `rankings[].name` · `rankings[].rank` · `rankings[].score` | `src/lib/liveMatch.ts` `matchSpecToLiveRanking()` (slug 일치 → 정규화 이름 → 모델 별칭 → 대표 브랜드 순) → `src/App.tsx` `allEvaluatedMap` | **④ 실시간 제품 매칭**: 제품 한도표 34종과 실응답을 매칭해 제품별 `AI #순위 · 점수`를 부여(유아동 의류는 `liveToClothingGenRankItem()` · `findClothingBrandMeta()`로 상위 12개 브랜드 연결) |
+| `rankings[].rank` | `src/lib/growth.ts` `evaluateProductGraduation()`(질병관리청 성장도표 × 제조사 한도로 `dailyCostKrw` 계산) → `rankProductsWithReversal()`(`valueRank` · `rankDelta = rank − valueRank`) → `InsightBanner.tsx` · `GraduationVerdictBanner.tsx` · `ProductRankList.tsx` | **① AI 순위 역전(`↑계단`)**: AI 추천 순위와 하루 실제 비용 순위를 대조해 `AI #N → 실제 가성비 #M위 (↑K)` 배지 · `K계단` 표시 |
+| `rankings[].rank` · `rankings[].score` | `src/components/ValueScatterChart.tsx` (X축 `dailyCostKrw` · Y축 `item.rank` · 중앙값 분할선) | **② 가성비 사분면**: `AI 상위·저비용(추천)` / `AI 상위·고비용(주의)` / `숨은 가성비` / `비교 후순위` 4분면과 점 선택 시 `AI #순위 (점수)` |
+| `rankings[].previous_rank` · `rankings[].rank` · `week_start` · `methodology_version` | `server/genrankProxy.ts` `parseLiveRankingsResponse()` → `getWeeklyRankShiftPayload()` (`GET /api/rank-shift`), 직전 주 캐시 rank(없으면 `previous_rank`) − `rank` = `delta` → `src/components/WeeklyRankShiftCard.tsx` | **③ 주간 순위 변동 시계**: `제품 prev→rank위 (N계단 상승/하락)` 헤드라인, 급상승·급하락 상위 3개, 직전 주 1위 대비 이번 주 1위의 졸업 시점 변화, 측정 주 라벨 |
+
+- **데이터 결합 경계**: 제조사 사용 한도(cm·kg·권장 월령, `data/product-limits.json`)와 질병관리청 2017 성장도표(`data/kdca-growth-2017.json`)는 GenRank가 제공하지 않는 물리·생체 기준표라 별도 공공·공식 데이터로 결합하며, 추천 제품 목록·AI 순위·AI 점수·주간 순위 변동·순위 역전 판정은 모두 GenRank API v2 실응답에서 계산합니다(측정 주 단위 캐시, API 실패·키 없음 시에만 직전 주 캐시 또는 `data/genrank-snapshot.json` 폴백). 상세 매트릭스·인용 출처·주차별 추이는 주간 스냅샷 갱신(`scripts/fetch-snapshot.mjs`)이 저장한 `matrix`·`citations`·`history`를 표시합니다.
+
 ## 모바일 360/390px 실측 (라이브 배포 기준, 스크롤 없이 보는 시각 근거)
 
 | 뷰포트 | `scrollWidth / innerWidth` | 가로 넘침 | 스크롤 후 `header.getBoundingClientRect().top` | 헤더 `position` / 높이 | 주요 터치 타깃 실측 |
@@ -63,6 +74,14 @@ npm run build    # 프로덕션 번들 + SSG 프리렌더(dist/, sitemap.xml, ro
 ```
 
 > 보안 원칙: `GENRANK_API_KEY`는 서버 프록시(`server/genrankProxy.ts`, `/api/*`)에서만 사용하며 브라우저 번들(`VITE_*`)에는 절대 노출하지 않습니다.
+
+---
+
+## v9 업데이트 요약 (데이터의 새 쓰임 근거 보강, 2027-01-02)
+
+- **「GenRank API v2 응답 → 화면 핵심 계산 매핑표」 추가**: 라이브 실측 응답 필드(`rankings[].rank` · `score` · `name` · `slug` · `previous_rank`, `week_start`, `methodology_version`)가 `liveMatch.ts` → `growth.ts` → `ValueScatterChart` · `InsightBanner` · `WeeklyRankShiftCard`에서 ① AI 순위 역전(`↑계단`) ② 가성비 사분면 ③ 주간 순위 변동 시계(`/api/rank-shift`) ④ 실시간 제품 매칭으로 변환되는 과정을 함수 단위로 대조해 정리했습니다.
+- **데이터 결합 경계 명시**: GenRank가 제공하지 않는 제조사 한도·질병관리청 2017 성장도표만 공공·공식 데이터로 결합하고, 순위·점수·주간 변동·역전 판정은 GenRank API v2 실응답에서 계산함을 밝혔습니다(실패·키 없음 시에만 직전 주 캐시·스냅샷 폴백).
+- v8의 API URL 블록·모바일 360/390px 실측표·대표 스크린샷 5장·차별점 문단은 그대로 유지했고, 앱 코드(`src/`, `api/`, `server/`, `scripts/`, `data/`)와 `docs/screenshots/` 이미지는 v8(`a5551c7`) 그대로입니다.
 
 ---
 
